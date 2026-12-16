@@ -15,7 +15,7 @@ def caption_for(cfg, preset, account, k):
     from . import publisher
     q = publisher.load_queue()
     n = sum(1 for it in q if it.get("account") == account) + 1      # 「part N」接着往下编
-    used = {it.get("caption") for it in q[-20:]}
+    used = {(it.get("caption") or "").split("\n\n🎵")[0] for it in q[-20:]}   # 去掉配乐署名再比
     cap = ""
     for c in caps[k % len(caps):] + caps[:k % len(caps)] if caps else []:
         cap = c.replace("{n}", str(n))

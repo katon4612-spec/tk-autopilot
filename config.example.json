@@ -40,6 +40,10 @@
     "fade_out": 0.5,
     "loudness": -14
   },
+  "music_fetch": {
+    "keywords": "happy ukulele, cute, playful, upbeat",
+    "min_seconds": 15
+  },
   "pipeline": {
     "steps": ["collect", "download", "analyze", "make", "queue", "publish"],
     "auto_queue": true,

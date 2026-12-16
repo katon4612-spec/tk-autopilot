@@ -10,7 +10,7 @@ WEB = core.ROOT / "web"
 THUMBS = core.DATA / "thumbs"
 THUMBS.mkdir(parents=True, exist_ok=True)
 RUN_LOG = core.LOGS / "panel_run.log"
-TASKS = {"collect", "download", "analyze", "make", "daily", "publish", "check", "login", "variants"}
+TASKS = {"collect", "download", "analyze", "make", "daily", "publish", "check", "login", "variants", "music"}
 
 
 def safe_name(f):
@@ -123,11 +123,13 @@ def api(path, body):
         core.save_cfg(c)
         return {"msg": "设置已保存"}
     if path == "/api/variants/info":
-        from . import variants
+        from . import variants, music
         d = variants.music_folder(c)
         songs = [p.name for p in sorted(d.iterdir()) if p.suffix.lower() in editor.AUDIO_EXT]
         return {"dir": str(d), "songs": songs, "accounts": [a["name"] for a in c.get("accounts", []) if a.get("enabled")],
-                "skip_intro": (c.get("variants") or {}).get("skip_intro", 0)}
+                "skip_intro": (c.get("variants") or {}).get("skip_intro", 0),
+                "keywords": (c.get("music_fetch") or {}).get("keywords", "happy ukulele, cute, playful, upbeat"),
+                "credited": sum(1 for v in music.load_credits(c).values() if v.get("license") in music.NEED_CREDIT)}
     if path == "/api/materials":
         return {"items": materials.scan(c), "dir": str(core.materials_dir(c))}
     if path == "/api/materials/mark":

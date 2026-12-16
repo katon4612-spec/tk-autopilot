@@ -47,6 +47,8 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None):
         raise RuntimeError(f"配乐文件夹里没有音乐：{mdir}")
     if n:
         songs = songs[:n]
+    from . import music
+    credits = music.load_credits(cfg, folder)
     dur = duration(cfg, src)
     log(f"配乐裂变：{src.name}（{dur:.1f} 秒）× {len(songs)} 首音乐")
     made = []
@@ -62,14 +64,14 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None):
         if r.returncode != 0 or not out.exists():
             log(f"  [{i}/{len(songs)}] {song.name} 失败：{(r.stderr or '')[-200:]}")
             continue
-        made.append({"file": out.name, "music": song.name})
+        made.append({"file": out.name, "music": song.name, "credit": music.credit_line(credits.get(song.name))})
         log(f"  [{i}/{len(songs)}] {out.name} ← {song.name}")
     core.write_json(editor.PLANS / f"{src.stem}_配乐裂变.json", {"source": src.name, "variants": made})
     log(f"生成完成：{len(made)} 条")
     return {"source": src.name, "made": made}
 
 
-def queue(source, files, per_account=1):
+def queue(source, files, per_account=1, credits=None):
     """按账号轮流分配；每个账号最多 per_account 条同画面版本（0 = 不限）。
     每个账号的每日上限照常生效，所以同一账号的几条会自然排到不同日期。"""
     from . import pipeline, publisher
@@ -91,6 +93,9 @@ def queue(source, files, per_account=1):
             continue
         acc = min(room, key=lambda a: count[a["name"]])
         cap, pin = pipeline.caption_for(cfg, preset, acc["name"], k)
+        line = (credits or {}).get(f)
+        if line:   # CC BY 授权要求署名
+            cap = (cap.rstrip() + "\n\n" + line) if cap else line
         k += 1
         if publisher.add_to_queue([f], acc["name"], cap, pin):
             q = publisher.load_queue()

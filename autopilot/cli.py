@@ -68,6 +68,13 @@ def main(argv=None):
     p.add_argument("--queue", action="store_true", help="生成后按账号轮流加入发布队列")
     p.add_argument("--per-account", type=int, default=1, help="每个账号最多放几条同画面版本（0 = 不限，默认 1）")
 
+    p = sub.add_parser("music", help="从免版权曲库（Openverse）按关键词批量下载背景音乐")
+    p.add_argument("keywords", help="关键词，逗号分隔，英文效果最好，如 happy ukulele,cute,upbeat")
+    p.add_argument("-n", type=int, default=20, help="下载几首（默认 20）")
+    p.add_argument("--min-sec", type=float, help="最短几秒（默认 15）")
+    p.add_argument("--max-sec", type=float, default=300, help="最长几秒（默认 300）")
+    p.add_argument("--cc0-only", action="store_true", help="只要完全不用署名的 CC0")
+
     p = sub.add_parser("queue", help="成片加入发布队列")
     p.add_argument("files", nargs="+")
     p.add_argument("--account", required=True)
@@ -152,12 +159,17 @@ def main(argv=None):
             out = editor.render(plan, a.name)
             materials.set_mark(sorted({s["code"] for s in plan["shots"]}), "used", used_in=a.name)
             print(out)
+    elif a.cmd == "music":
+        from . import music
+        with core.Lock("下载音乐"):
+            _print(music.fetch(a.keywords, a.n, a.min_sec, a.max_sec, cc0_only=a.cc0_only))
     elif a.cmd == "variants":
         from . import variants
         with core.Lock("配乐裂变"):
             r = variants.make(a.video, a.n, a.music_dir, a.intro)
             if a.queue and r["made"]:
-                r.update(variants.queue(r["source"], [m["file"] for m in r["made"]], a.per_account))
+                r.update(variants.queue(r["source"], [m["file"] for m in r["made"]], a.per_account,
+                                        {m["file"]: m["credit"] for m in r["made"] if m.get("credit")}))
         _print(r)
     elif a.cmd == "queue":
         from . import publisher

@@ -23,6 +23,7 @@ Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根�
 | `plan [-n N]` | 只出剪辑方案，不渲染（写到 data/plans/） |
 | `make [-n N]` | 自动挑镜头 + 渲染成片，素材自动标为 used |
 | `render NAME` | 按 data/plans/NAME.json 渲染（你可以先改方案里的 file/start 再渲染） |
+| `music "关键词,关键词" [-n 20] [--cc0-only]` | 从 Openverse 免版权曲库下载背景音乐到 data/music/变体（只要 CC0 / CC BY / CC BY-SA；出处记在 credits.json，CC BY 的歌入队时文案末尾自动加署名，不要删掉署名）。不要从 TikTok/抖音等平台下载或提取音乐 |
 | `variants VIDEO [-n N] [--intro 秒] [--queue] [--per-account 1]` | 配乐裂变：一条成片换上 data/music/变体 里的每首音乐，各生成一个版本；`--queue` 按账号轮流入队，每个账号默认最多 1 条同画面版本（同画面多发易被判重复内容，不要随意调高） |
 | `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
 | `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |

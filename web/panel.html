@@ -572,7 +572,13 @@ $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=awai
   openDrawer('配乐裂变',`
     <div class="prev"><img src="/thumb?f=${encodeURIComponent(f)}"><div><div class="vname">${esc(f)}</div><div class="sub" style="margin-top:6px">画面不变，换上不同的背景音乐，每首音乐生成一个版本</div></div></div>
     <div class="fi"><label>音乐文件夹</label><div class="sub" style="word-break:break-all">${esc(info.dir)}</div>
-      <div class="help">${info.songs.length?`里面有 <b>${info.songs.length}</b> 首音乐（m4a/mp3/wav）`:'<span style="color:var(--bad)">里面还没有音乐，先把音乐文件放进这个文件夹</span>'}。音乐会按视频长度自动裁剪，太短就循环，结尾淡出，音量统一。</div></div>
+      <div class="help">${info.songs.length?`里面有 <b>${info.songs.length}</b> 首音乐（m4a/mp3/wav）`:'<span style="color:var(--bad)">里面还没有音乐，先把音乐文件放进这个文件夹</span>'}。音乐会按视频长度自动裁剪，太短就循环，结尾淡出，音量统一。${info.credited?`其中 ${info.credited} 首是 CC BY 授权，入队时文案末尾会自动加署名。`:''}</div></div>
+    <div class="fi" style="border:1px dashed var(--line);border-radius:10px;padding:12px"><label>下载免版权音乐</label>
+      <div class="help" style="margin-bottom:8px">从 Openverse 公开曲库（Jamendo、Freesound 等）下载，只要允许商用和改编的授权（CC0 / CC BY / CC BY-SA）。关键词用英文，逗号分隔。</div>
+      <input class="f" id="muKw" value="${esc(info.keywords)}" style="width:100%">
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap"><input class="f" id="muN" type="number" min="1" max="200" value="20" style="width:90px"><span class="sub">首</span>
+        <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="muCc0">只要 CC0（不用署名，可选的歌会少很多）</label>
+        <button class="btn line" id="muGo" style="margin-left:auto">下载音乐</button></div></div>
     <div class="fi"><label>用几首</label><input class="f" id="vrN" type="number" min="1" value="${info.songs.length||1}" style="width:120px"> <span class="sub">首（按文件名顺序）</span></div>
     <div class="fi"><label>跳过前奏</label><input class="f" id="vrIntro" type="number" min="0" step="0.5" value="${info.skip_intro||0}" style="width:120px"> <span class="sub">秒（每首歌从第几秒开始用）</span></div>
     <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vrQ" ${info.accounts.length?'checked':''}>生成后自动加入发布队列</label>
@@ -581,6 +587,7 @@ $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=awai
       <div class="alert" style="margin-top:10px;background:#fff7e6;color:#ad6800;border-color:#ffd591">画面完全相同的视频，同一个账号发多条容易被判为重复内容而限流。建议每个账号只放 1 条，多出来的版本留给其他账号。没加入队列的版本仍在成片库里。</div></div>`,
     `<button class="btn" id="vrCancel">取消</button><button class="btn pri" id="vrGo" ${info.songs.length?'':'disabled'}>开始生成</button>`);
   $('#vrCancel').onclick=closeDrawer;
+  $('#muGo').onclick=async()=>{const kw=$('#muKw').value.trim();if(!kw)return;const args=['music',kw,'-n',String(+$('#muN').value||20)];if($('#muCc0').checked)args.push('--cc0-only');closeDrawer();await task(args,'下载音乐 '+kw)};
   $('#vrGo').onclick=async()=>{const n=+$('#vrN').value||info.songs.length,args=['variants',f,'-n',String(n),'--intro',String(+$('#vrIntro').value||0),'--per-account',String(+$('#vrPer').value||0)];
     if($('#vrQ').checked)args.push('--queue');closeDrawer();vSel.clear();renderVideos();await task(args,`配乐裂变 ${f} × ${n}`)}};
 $('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
