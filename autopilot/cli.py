@@ -60,6 +60,14 @@ def main(argv=None):
     p = sub.add_parser("render", help="按 data/plans/<名字>.json 渲染（可以先手改方案）")
     p.add_argument("name")
 
+    p = sub.add_parser("variants", help="配乐裂变：一条成片换多首背景音乐，生成多个版本")
+    p.add_argument("video", help="成片文件名（成片文件夹里的）或完整路径")
+    p.add_argument("-n", type=int, help="最多用几首音乐（默认文件夹里全部）")
+    p.add_argument("--music-dir", help="音乐文件夹（默认 data/music/变体）")
+    p.add_argument("--intro", type=float, help="跳过每首歌开头几秒")
+    p.add_argument("--queue", action="store_true", help="生成后按账号轮流加入发布队列")
+    p.add_argument("--per-account", type=int, default=1, help="每个账号最多放几条同画面版本（0 = 不限，默认 1）")
+
     p = sub.add_parser("queue", help="成片加入发布队列")
     p.add_argument("files", nargs="+")
     p.add_argument("--account", required=True)
@@ -144,6 +152,13 @@ def main(argv=None):
             out = editor.render(plan, a.name)
             materials.set_mark(sorted({s["code"] for s in plan["shots"]}), "used", used_in=a.name)
             print(out)
+    elif a.cmd == "variants":
+        from . import variants
+        with core.Lock("配乐裂变"):
+            r = variants.make(a.video, a.n, a.music_dir, a.intro)
+            if a.queue and r["made"]:
+                r.update(variants.queue(r["source"], [m["file"] for m in r["made"]], a.per_account))
+        _print(r)
     elif a.cmd == "queue":
         from . import publisher
         print(f"加入队列 {publisher.add_to_queue(a.files, a.account, a.caption, a.pin)} 条")

@@ -10,7 +10,7 @@ WEB = core.ROOT / "web"
 THUMBS = core.DATA / "thumbs"
 THUMBS.mkdir(parents=True, exist_ok=True)
 RUN_LOG = core.LOGS / "panel_run.log"
-TASKS = {"collect", "download", "analyze", "make", "daily", "publish", "check", "login"}
+TASKS = {"collect", "download", "analyze", "make", "daily", "publish", "check", "login", "variants"}
 
 
 def safe_name(f):
@@ -122,6 +122,12 @@ def api(path, body):
             c["tkfarm_dir"] = str(body["tkfarm_dir"]).strip()
         core.save_cfg(c)
         return {"msg": "设置已保存"}
+    if path == "/api/variants/info":
+        from . import variants
+        d = variants.music_folder(c)
+        songs = [p.name for p in sorted(d.iterdir()) if p.suffix.lower() in editor.AUDIO_EXT]
+        return {"dir": str(d), "songs": songs, "accounts": [a["name"] for a in c.get("accounts", []) if a.get("enabled")],
+                "skip_intro": (c.get("variants") or {}).get("skip_intro", 0)}
     if path == "/api/materials":
         return {"items": materials.scan(c), "dir": str(core.materials_dir(c))}
     if path == "/api/materials/mark":
@@ -226,7 +232,7 @@ def api(path, body):
     raise ValueError("未知接口")
 
 
-GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview")
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info")
 
 
 class H(BaseHTTPRequestHandler):

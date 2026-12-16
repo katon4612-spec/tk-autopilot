@@ -34,6 +34,12 @@
     "allow_reuse": false,
     "crf": 18
   },
+  "variants": {
+    "music_dir": "music/变体",
+    "skip_intro": 0,
+    "fade_out": 0.5,
+    "loudness": -14
+  },
   "pipeline": {
     "steps": ["collect", "download", "analyze", "make", "queue", "publish"],
     "auto_queue": true,

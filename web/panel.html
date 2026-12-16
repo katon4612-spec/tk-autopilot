@@ -341,6 +341,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <span>加到账号</span><select class="f" id="addAcc"></select>
         <button class="btn pri" id="addBtn" disabled>加入队列</button>
         <button class="btn" id="selNone">取消选择</button>
+        <button class="btn line" id="varBtn" disabled title="选中一条成片，换上不同背景音乐生成多个版本">♫ 配乐裂变</button>
         <span class="sp"></span>
         <label class="sub" style="display:flex;align-items:center;gap:6px"><span class="sw"><input type="checkbox" id="hideQueued" checked><span></span></span>隐藏已在队列的</label>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="f" id="vSearch" placeholder="搜索视频名"></div>
@@ -562,11 +563,26 @@ function renderVideos(){
     <img loading="lazy" src="/thumb?f=${encodeURIComponent(v.file)}"><span class="play" data-play title="预览">▶</span>
     <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.mp4$/,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
   $('#vFoot').textContent=`共 ${V.length} 条 · 未进队列 ${V.filter(v=>!v.queued).length} 条`+(vSel.size?` · 已选 ${vSel.size} 条`:'');
-  $('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
+  $('#varBtn').disabled=vSel.size!==1||busy();$('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
 }
 $('#hideQueued').onchange=renderVideos;$('#vSearch').oninput=renderVideos;
 $('#vGrid').onclick=e=>{const v=e.target.closest('.v');if(!v)return;if(e.target.dataset.sheet!==undefined){$('#viewer').innerHTML=`<img src="/sheet?f=${encodeURIComponent(v.dataset.f)}" style="max-width:96vw">`;$('#viewer').classList.add('on');return}if(e.target.dataset.play!==undefined)return view('v',v.dataset.f);const f=v.dataset.f;vSel.has(f)?vSel.delete(f):vSel.add(f);renderVideos()};
 $('#selNone').onclick=()=>{vSel.clear();renderVideos()};
+$('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=await get('/api/variants/info');
+  openDrawer('配乐裂变',`
+    <div class="prev"><img src="/thumb?f=${encodeURIComponent(f)}"><div><div class="vname">${esc(f)}</div><div class="sub" style="margin-top:6px">画面不变，换上不同的背景音乐，每首音乐生成一个版本</div></div></div>
+    <div class="fi"><label>音乐文件夹</label><div class="sub" style="word-break:break-all">${esc(info.dir)}</div>
+      <div class="help">${info.songs.length?`里面有 <b>${info.songs.length}</b> 首音乐（m4a/mp3/wav）`:'<span style="color:var(--bad)">里面还没有音乐，先把音乐文件放进这个文件夹</span>'}。音乐会按视频长度自动裁剪，太短就循环，结尾淡出，音量统一。</div></div>
+    <div class="fi"><label>用几首</label><input class="f" id="vrN" type="number" min="1" value="${info.songs.length||1}" style="width:120px"> <span class="sub">首（按文件名顺序）</span></div>
+    <div class="fi"><label>跳过前奏</label><input class="f" id="vrIntro" type="number" min="0" step="0.5" value="${info.skip_intro||0}" style="width:120px"> <span class="sub">秒（每首歌从第几秒开始用）</span></div>
+    <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vrQ" ${info.accounts.length?'checked':''}>生成后自动加入发布队列</label>
+      <div class="help">按启用的账号（${info.accounts.map(esc).join('、')||'还没有启用的账号'}）轮流分配，每条自动配不同文案；每个账号按每日上限排到不同日期。</div></div>
+    <div class="fi"><label>每个账号最多放</label><input class="f" id="vrPer" type="number" min="0" value="1" style="width:120px"> <span class="sub">条（0 = 不限）</span>
+      <div class="alert" style="margin-top:10px;background:#fff7e6;color:#ad6800;border-color:#ffd591">画面完全相同的视频，同一个账号发多条容易被判为重复内容而限流。建议每个账号只放 1 条，多出来的版本留给其他账号。没加入队列的版本仍在成片库里。</div></div>`,
+    `<button class="btn" id="vrCancel">取消</button><button class="btn pri" id="vrGo" ${info.songs.length?'':'disabled'}>开始生成</button>`);
+  $('#vrCancel').onclick=closeDrawer;
+  $('#vrGo').onclick=async()=>{const n=+$('#vrN').value||info.songs.length,args=['variants',f,'-n',String(n),'--intro',String(+$('#vrIntro').value||0),'--per-account',String(+$('#vrPer').value||0)];
+    if($('#vrQ').checked)args.push('--queue');closeDrawer();vSel.clear();renderVideos();await task(args,`配乐裂变 ${f} × ${n}`)}};
 $('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
 
 function runway(a){const left=S.queue.filter(i=>i.account===a.name&&(i.status==='pending'||i.status==='dry-ok')).length,
