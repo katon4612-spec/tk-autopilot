@@ -1,0 +1,52 @@
+{
+  "preset": "piglet",
+  "paths": {
+    "materials_dir": "",
+    "output_dir": "",
+    "music_dir": "",
+    "links_dir": ""
+  },
+  "tools": {
+    "ffmpeg": "",
+    "ffprobe": ""
+  },
+  "collect": {
+    "daily_target": 100,
+    "max_checks": 400,
+    "scrolls_per_page": 6,
+    "pause_seconds": 1.2,
+    "headless": false
+  },
+  "download": {
+    "use_collector_cookies": true,
+    "cookies_file": "",
+    "sleep_min": 3,
+    "sleep_max": 8
+  },
+  "edit": {
+    "template": "beat6",
+    "source": "trusted",
+    "music": "",
+    "videos_per_run": 2,
+    "min_short_side": 1080,
+    "min_pink": 0.10,
+    "same_author": true,
+    "allow_reuse": false,
+    "crf": 18
+  },
+  "pipeline": {
+    "steps": ["collect", "download", "analyze", "make", "queue", "publish"],
+    "auto_queue": true,
+    "auto_publish_live": false
+  },
+  "tiktok_schedule": {
+    "enabled": false,
+    "time": "19:00"
+  },
+  "tkfarm_dir": "",
+  "hubstudio_api": "http://127.0.0.1:6873",
+  "hubstudio_api_key": "",
+  "accounts": [],
+  "caption_templates": [],
+  "pinned_comments": []
+}

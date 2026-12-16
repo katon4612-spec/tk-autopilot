@@ -1,0 +1,331 @@
+"""网页面板：http://127.0.0.1:8767 （只监听本机）"""
+import json, mimetypes, os, pathlib, subprocess, sys, threading, time, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+from . import core, materials, publisher, scheduler, browsers, editor
+
+PORT = int(os.environ.get("AUTOPILOT_PORT") or 8767)
+WEB = core.ROOT / "web"
+THUMBS = core.DATA / "thumbs"
+THUMBS.mkdir(parents=True, exist_ok=True)
+RUN_LOG = core.LOGS / "panel_run.log"
+TASKS = {"collect", "download", "analyze", "make", "daily", "publish", "check", "login"}
+
+
+def safe_name(f):
+    f = os.path.basename(f or "")
+    if not f or f.startswith("."):
+        raise ValueError("文件名不对")
+    return f
+
+
+def py_for(args, cfg):
+    """发布/检查 tk-farm 账号要用 tk-farm 的 Python"""
+    if args[0] in ("publish", "check", "daily"):
+        names = {args[1]} if args[0] == "check" and len(args) > 1 else None
+        for a in cfg.get("accounts", []):
+            if a.get("backend") == "tkfarm" and (names is None and a.get("enabled") or names and a["name"] in names):
+                return browsers.farm_python(cfg) or sys.executable
+    return sys.executable
+
+
+def spawn(args, desc):
+    if args[0] not in TASKS:
+        raise ValueError("不支持的任务")
+    if args[0] != "login" and core.running_info():
+        raise RuntimeError("已有任务在运行，等它结束")
+    cfg = core.load_cfg()
+    with open(RUN_LOG, "a", encoding="utf-8") as f:
+        f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {desc} =====\n")
+    f = open(RUN_LOG, "a", encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"}
+    subprocess.Popen([py_for(args, cfg), "-m", "autopilot", *args], cwd=str(core.ROOT), stdout=f, stderr=subprocess.STDOUT,
+                     stdin=subprocess.DEVNULL, creationflags=core.NOWIN, env=env)
+    time.sleep(1.2)
+    return desc + "：已开始，下面看日志"
+
+
+def log_tail(n=80):
+    try:
+        return RUN_LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-n:]
+    except FileNotFoundError:
+        return []
+
+
+def list_videos(cfg):
+    q = publisher.load_queue()
+    queued = {it["file"]: it["status"] for it in q}
+    out = []
+    for p in sorted(core.output_dir(cfg).glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True):
+        st = p.stat()
+        out.append({"file": p.name, "size": st.st_size, "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+                    "queued": p.name in queued, "status": queued.get(p.name),
+                    "sheet": (editor.PLANS / f"{p.stem}.jpg").exists()})
+    return out
+
+
+def thumb(src, out, w, ss):
+    cfg = core.load_cfg()
+    if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+        ff = core.tool(cfg, "ffmpeg")
+        core.run([ff, "-v", "error", "-y", "-ss", str(ss), "-i", str(src), "-frames:v", "1", "-vf", f"scale={w}:-2", "-q:v", "4", str(out)])
+        if not out.exists():
+            core.run([ff, "-v", "error", "-y", "-i", str(src), "-frames:v", "1", "-vf", f"scale={w}:-2", "-q:v", "4", str(out)])
+    return out
+
+
+def settings_view(cfg):
+    music = [p.name for p in core.music_dir(cfg).iterdir() if p.suffix.lower() in editor.AUDIO_EXT]
+    preset = core.load_preset(cfg)
+    return {"preset": cfg.get("preset"), "presets": core.list_presets(), "preset_title": preset.get("title", ""),
+            "templates": list((preset.get("templates") or {}).keys()), "music": music,
+            "paths": {"materials_dir": str(core.materials_dir(cfg)), "output_dir": str(core.output_dir(cfg)),
+                      "music_dir": str(core.music_dir(cfg)), "links_dir": str(core.links_dir(cfg))},
+            "raw_paths": cfg.get("paths") or {}, "collect": cfg.get("collect") or {}, "edit": cfg.get("edit") or {},
+            "pipeline": cfg.get("pipeline") or {}, "tkfarm_dir": cfg.get("tkfarm_dir", ""), "data_dir": str(core.DATA),
+            "rules": preset.get("rules") or []}
+
+
+def last_report():
+    rep = core.DATA / "reports"
+    files = sorted(rep.glob("collect_*.md")) if rep.exists() else []
+    return files[-1].read_text(encoding="utf-8")[:4000] if files else ""
+
+
+def api(path, body):
+    c = core.load_cfg()
+    if path == "/api/state":
+        return {"accounts": c["accounts"], "templates": c.get("caption_templates", []), "queue": publisher.load_queue(),
+                "running": core.running_info(), "accounts_state": core.read_json(core.LOGS / "accounts_state.json", {}),
+                "envs": browsers.tkfarm_envs(c), "log": log_tail(), "alerts": core.read_json(core.ALERTS, []),
+                "videos_dir": str(core.output_dir(c))}
+    if path == "/api/overview":
+        mats = materials.scan(c)
+        links = sorted(core.links_dir(c).glob("20*.txt"))
+        return {"materials": len(mats), "analyzed": sum(m["analyzed"] for m in mats),
+                "hd": sum(1 for m in mats if min(m["w"], m["h"]) >= 1080),
+                "usable": len(editor.candidates(c)), "videos": len(list(core.output_dir(c).glob("*.mp4"))),
+                "links_today": len((core.links_dir(c) / f"{core.today()}.txt").read_text(encoding="utf-8").split())
+                if (core.links_dir(c) / f"{core.today()}.txt").exists() else 0,
+                "last_links": links[-1].name if links else "", "ig_login": (core.DATA / "browser" / "instagram").exists(),
+                "report": last_report(), "settings": settings_view(c), "schedule": scheduler.state()}
+    if path == "/api/settings/save":
+        for k in ("collect", "edit", "pipeline", "paths"):
+            if isinstance(body.get(k), dict):
+                c[k] = {**(c.get(k) or {}), **body[k]}
+        if body.get("preset"):
+            if body["preset"] not in core.list_presets():
+                raise ValueError("没有这个题材预设")
+            c["preset"] = body["preset"]
+        if "tkfarm_dir" in body:
+            c["tkfarm_dir"] = str(body["tkfarm_dir"]).strip()
+        core.save_cfg(c)
+        return {"msg": "设置已保存"}
+    if path == "/api/materials":
+        return {"items": materials.scan(c), "dir": str(core.materials_dir(c))}
+    if path == "/api/materials/mark":
+        materials.set_mark(body.get("codes") or [], body.get("mark") or "", body.get("used_in"))
+        return {"msg": "已标记"}
+    if path == "/api/stats":
+        return {"history": core.read_json(core.LOGS / "stats_history.json", {})}
+    if path == "/api/alerts/clear":
+        ids = set(body.get("ids") or [])
+        core.write_json(core.ALERTS, [x for x in core.read_json(core.ALERTS, []) if ids and x.get("id") not in ids])
+        return {"msg": "已清除提醒"}
+    if path == "/api/videos":
+        return list_videos(c)
+    if path == "/api/schedule/get":
+        return {**scheduler.state(), "tiktok": c.get("tiktok_schedule") or {"enabled": False, "time": "19:00"}}
+    if path == "/api/tiktok_schedule/set":
+        import re
+        t = str(body.get("time") or "19:00")
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+            raise ValueError("时间格式要像 19:00")
+        h, m = t.split(":")
+        t = f"{h}:{int(m) - int(m) % 5:02d}"
+        c["tiktok_schedule"] = {"enabled": bool(body.get("enabled")), "time": t}
+        core.save_cfg(c)
+        return {"msg": f"TikTok 定时发布：{'开启，账号当地时间 ' + t if body.get('enabled') else '关闭（发布即公开）'}"}
+    if path == "/api/schedule/set":
+        return {"msg": scheduler.set_daily(body.get("time", ""), bool(body.get("enabled")))}
+    if path == "/api/queue/add":
+        files = [safe_name(f) for f in body.get("files", [])]
+        acc = body.get("account") or (c["accounts"][0]["name"] if c["accounts"] else "")
+        if not acc:
+            raise ValueError("先在「账号管理」里新建账号")
+        return {"msg": f"加入队列 {publisher.add_to_queue(files, acc, body.get('caption', ''))} 条"}
+    if path == "/api/queue/update":
+        q = publisher.load_queue()
+        for it in q:
+            if it["id"] == body["id"]:
+                for k in ("caption", "pinned_comment", "account", "status"):
+                    if k in body:
+                        it[k] = body[k]
+                if body.get("status") == "posted" and not it.get("posted_at"):
+                    it["posted_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                if body.get("status") == "pending":
+                    it["posted_at"] = ""
+                core.write_json(publisher.QUEUE_FILE, q)
+                return {"msg": "已保存"}
+        raise ValueError("没找到这一条")
+    if path == "/api/queue/delete":
+        core.write_json(publisher.QUEUE_FILE, [it for it in publisher.load_queue() if it["id"] != body["id"]])
+        return {"msg": "已移出队列（视频文件没删）"}
+    if path == "/api/queue/move":
+        q = publisher.load_queue()
+        i = next(i for i, it in enumerate(q) if it["id"] == body["id"])
+        j = i + (-1 if body.get("dir") == "up" else 1)
+        if 0 <= j < len(q):
+            q[i], q[j] = q[j], q[i]
+        core.write_json(publisher.QUEUE_FILE, q)
+        return {"msg": "ok"}
+    if path == "/api/accounts/save":
+        accs = body.get("accounts", [])
+        names = set()
+        for a in accs:
+            if not a.get("name"):
+                raise ValueError("账号名不能为空")
+            if a["name"] in names:
+                raise ValueError(f"账号名重复：{a['name']}")
+            names.add(a["name"])
+            a["daily_limit"] = max(0, int(a.get("daily_limit") or 1))
+            a["enabled"] = bool(a.get("enabled"))
+            a["backend"] = a.get("backend") or "local"
+        c["accounts"] = accs
+        if "templates" in body:
+            c["caption_templates"] = [t for t in body["templates"] if t.strip()]
+        core.save_cfg(c)
+        return {"msg": "账号设置已保存"}
+    if path == "/api/task":
+        args = [str(x) for x in body.get("args") or []]
+        return {"msg": spawn(args, body.get("desc") or " ".join(args))}
+    if path == "/api/run":
+        args = ["publish"]
+        if body.get("item"):
+            args += ["--item", body["item"]]
+        if body.get("account"):
+            args += ["--account", body["account"]]
+        if body.get("live"):
+            args.append("--live")
+        return {"msg": spawn(args, ("正式发布" if body.get("live") else "演练") + (f" 第 {body['item']} 条" if body.get("item") else " 全部账号"))}
+    if path == "/api/check":
+        return {"msg": spawn(["check", body["name"]], f"检查 {body['name']} 登录")}
+    if path == "/api/stop":
+        info = core.running_info()
+        if not info:
+            return {"msg": "没有在运行的任务"}
+        subprocess.run(["taskkill", "/PID", str(info["pid"]), "/T", "/F"], capture_output=True, creationflags=core.NOWIN)
+        return {"msg": "已停止"}
+    if path == "/api/clearlog":
+        RUN_LOG.write_text("", encoding="utf-8")
+        return {"msg": "ok"}
+    if path == "/api/quit":
+        threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
+        return {"msg": "面板已退出"}
+    raise ValueError("未知接口")
+
+
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview")
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, data, ctype="application/json; charset=utf-8"):
+        if not isinstance(data, (bytes, bytearray)):
+            data = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_file(self, p, ctype=None):
+        if not p.exists():
+            return self.send(404, {"error": "没有这个文件"})
+        size = p.stat().st_size
+        ctype = ctype or mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        rng = self.headers.get("Range")
+        start, end = 0, size - 1
+        if rng and rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            start = int(a or 0)
+            end = int(b) if b else size - 1
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                    return
+                left -= len(chunk)
+
+    def do_GET(self):
+        u = urlsplit(self.path)
+        qs = parse_qs(u.query)
+        try:
+            c = core.load_cfg()
+            if u.path in ("/", "/index.html"):
+                return self.send(200, (WEB / "panel.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/thumb":
+                f = safe_name(qs["f"][0])
+                return self.send_file(thumb(core.output_dir(c) / f, THUMBS / (f + ".jpg"), 180, 1.2), "image/jpeg")
+            if u.path == "/mthumb":
+                f = safe_name(qs["f"][0])
+                return self.send_file(thumb(core.materials_dir(c) / f, THUMBS / ("m_" + f + ".jpg"), 220, 1), "image/jpeg")
+            if u.path == "/mvideo":
+                f = safe_name(qs["f"][0])
+                return self.send_file(core.materials_dir(c) / f, "video/webm" if f.lower().endswith((".mkv", ".webm")) else "video/mp4")
+            if u.path == "/video":
+                return self.send_file(core.output_dir(c) / safe_name(qs["f"][0]), "video/mp4")
+            if u.path == "/sheet":
+                return self.send_file(editor.PLANS / (pathlib.Path(safe_name(qs["f"][0])).stem + ".jpg"), "image/jpeg")
+            if u.path == "/shot":
+                return self.send_file(core.SHOTS / safe_name(qs["f"][0]), "image/png")
+            if u.path in GET_API:
+                return self.send(200, api(u.path, {}))
+            self.send(404, {"error": "not found"})
+        except Exception as e:
+            self.send(400, {"error": str(e)})
+
+    def do_POST(self):
+        u = urlsplit(self.path)
+        if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
+            return self.send(403, {"error": "forbidden"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            self.send(200, api(u.path, body))
+        except Exception as e:
+            self.send(400, {"error": str(e)})
+
+
+def main():
+    import socket
+    url = f"http://127.0.0.1:{PORT}"
+    try:
+        socket.create_connection(("127.0.0.1", PORT), timeout=0.5).close()
+        webbrowser.open(url)          # 已经在运行：只打开页面
+        return
+    except OSError:
+        pass
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    if "--no-browser" not in sys.argv:
+        threading.Timer(0.8, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
+    print(f"TK Autopilot 面板：http://127.0.0.1:{PORT}")
+    srv.serve_forever()

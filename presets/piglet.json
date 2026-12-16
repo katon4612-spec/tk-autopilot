@@ -1,0 +1,71 @@
+{
+  "name": "piglet",
+  "title": "粉白小猪仔卡点混剪",
+  "file_prefix": "TK爆款_小猪_",
+  "collect": {
+    "platform": "instagram",
+    "good_creators": ["pignic_cafe", "pignic_now", "pignic_farm", "mipigcafe", "minipig_busan", "pigcafe_mint",
+                      "lilitama0605", "shiratamapig", "creamchandayo", "minininiminnie", "omochi925_mipig"],
+    "other_creators": ["minibuta_saburoku36", "micropig_purpu", "micropig_gomamilk", "bliss_koty_micropig",
+                       "puko_puzo_micropig", "7themecafe", "zooorua", "mama_miyumiyu", "99cafe.chiangmai",
+                       "tinybarntales", "knucklebumpfarms", "autumnacresminipetpigs", "pintsizepigs",
+                       "mybestfriendhank", "kitty_micropig"],
+    "keywords": ["piglet", "babypig", "micropig", "teacuppig", "マイクロブタ", "ブタカフェ", "子豚", "ミニブタ",
+                 "마이크로피그", "미니피그", "아기돼지", "pigcafe", "minipig", "cutepig"],
+    "blacklist": ["sweet_pig_ah", "cutest.pigs", "yiyismallranch02", "justlovepig", "reelsforpleasure", "piggys.world",
+                  "pig.owners", "pig.collection", "pig._lover", "thepetcollective", "piglovelyday", "joyofpigs.co",
+                  "quest_injapan", "minipigletsavailable", "piggrown", "wildlifewondershub._", "instagram"],
+    "credit_markers": ["cr:", "credit", "dm for credit", "via @", "follow us for more", "📸 by", "📸 so", "repost"],
+    "min_likes": 50000,
+    "min_likes_target_look": 20000,
+    "min_target_look": 0.10
+  },
+  "look": {
+    "description": "粉色/白色/浅粉的迷你小猪仔",
+    "hue_ranges": [[330, 360], [0, 25]],
+    "sat_range": [0.10, 0.55],
+    "val_min": 0.55
+  },
+  "templates": {
+    "beat6": {
+      "title": "13.7 秒 6 镜头卡点（原曲强拍）",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "cuts": [0, 2.2, 4.87, 6.97, 9.07, 11.13, 13.7],
+      "fade_out": 0.4,
+      "slots": [
+        {"role": "hook",   "note": "抓人开头：冲到镜头前/怼脸/大脸",   "motion": "high",  "speed": 1.0},
+        {"role": "calm",   "note": "安静段：走过来、趴着",            "motion": "low",   "speed": 1.0},
+        {"role": "freeze", "note": "「压」：呆住盯镜头，几乎不动",      "motion": "still", "speed": 1.0},
+        {"role": "burst",  "note": "「放」：冲刺、跑出来",            "motion": "high",  "speed": 1.1},
+        {"role": "crowd",  "note": "最响段：一群挤/跑",              "motion": "high",  "speed": 1.0, "crowd": true},
+        {"role": "ending", "note": "温馨收尾：睡觉、窝里、凑近镜头",    "motion": "low",   "speed": 1.0}
+      ],
+      "effects": {
+        "zoom": 1.15,
+        "ghost_opacity": 0.05,
+        "saturation": 1.12,
+        "contrast": 1.04,
+        "brightness": 0.02,
+        "sharpen": 0.5
+      }
+    }
+  },
+  "captions": [
+    "Piglet café part {n} 🐷💕 Which one is coming home with you?\n#minipig #piglet #babypig #pigcafe #cuteanimals",
+    "Tiny pink zoomies incoming 🐷💨 Which one is your favorite?\n#minipig #piglet #babypig #cuteanimals #pigsoftiktok",
+    "The softest little welcome committee 🐷🐷 Would you visit?\n#minipig #piglet #pigcafe #babypig #cuteanimals",
+    "POV: you open the door at the piglet café 🐷💕 Pick one!\n#minipig #piglet #babypig #pigcafe #cuteanimals",
+    "Who ordered a box of pink piglets? 📦🐷 Which one would you pick?\n#minipig #piglet #babypig #cutepig #cuteanimals",
+    "Rate this piglet squad from 1 to 10 🐷✨\n#minipig #piglet #babypig #pigcafe #cuteanimals"
+  ],
+  "pinned_comments": ["Part {n}? 👇🐷", "Which one is yours? 🐷💕", "More piglets tomorrow? 👇"],
+  "rules": [
+    "只用粉白色小小猪仔；场景、品种、大小、长相统一，像同一窝",
+    "画面里不要有人，尽量不要手；不要张嘴、打哈欠的镜头",
+    "不要 AI 生成素材；只用 1080P 及以上原片；避开原片烧录字幕",
+    "每个镜头是一个完整动作；切点卡拍点；同一批素材做的两条要隔天发",
+    "不要用 #kunekunepigs"
+  ]
+}

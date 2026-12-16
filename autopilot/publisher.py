@@ -1,0 +1,592 @@
+"""发布：打开账号的浏览器环境，在 TikTok Studio 上传成片、填文案、选可见范围/定时，然后发布。
+
+  python -m autopilot check <账号名>              打开环境，确认已登录，同步作品数据，补发置顶评论
+  python -m autopilot publish                    演练：每个启用的账号取下一条，停在发布按钮前
+  python -m autopilot publish --live             正式：每个账号按每日上限发布
+  python -m autopilot publish --item <id> [--live]
+数据：data/config.json（账号）、data/queue.json（队列）、data/logs/（日志、截图、运行状态）。
+"""
+import datetime, json, re, sys, time, traceback, uuid
+
+from . import core
+from .core import log, now, today, read_json, write_json, LOGS, SHOTS, load_cfg
+from .browsers import with_env, safe
+
+QUEUE_FILE = core.DATA / "queue.json"
+UPLOAD_URL = "https://www.tiktok.com/tiktokstudio/upload?from=webapp"
+
+
+def load_queue():
+    q = read_json(QUEUE_FILE, [])
+    changed = False
+    for it in q:
+        if not it.get("id"):
+            it["id"] = uuid.uuid4().hex[:8]; changed = True
+        it.setdefault("status", "pending")
+    if changed:
+        write_json(QUEUE_FILE, q)
+    return q
+
+
+def save_item(item):
+    """只更新一条（避免覆盖面板同时做的修改）"""
+    q = load_queue()
+    for i, it in enumerate(q):
+        if it["id"] == item["id"]:
+            q[i] = {**it, **item}
+    write_json(QUEUE_FILE, q)
+
+
+def posted_today(q, account):
+    return sum(1 for it in q if it.get("account") == account and (it.get("posted_at") or "").startswith(today()))
+
+
+# ---------------- TikTok Studio 页面操作 ----------------
+def shot(page, tag):
+    name = f"{now():%Y%m%d_%H%M%S}_{tag}.png"
+    try:
+        page.screenshot(path=str(SHOTS / name))
+        return name
+    except Exception:
+        return None
+
+
+def open_upload(ctx):
+    from playwright.sync_api import TimeoutError as PWTimeout
+    page = ctx.new_page()
+    page.goto(UPLOAD_URL, wait_until="domcontentloaded", timeout=90000)
+    try:
+        page.wait_for_selector('input[type="file"]', state="attached", timeout=45000)
+        return page, True
+    except PWTimeout:
+        return page, False
+
+
+def click_button(page, names):
+    for t in names:
+        loc = page.get_by_role("button", name=t, exact=False)
+        try:
+            if loc.count() and loc.first.is_visible() and loc.first.is_enabled():
+                loc.first.click(timeout=2000)
+                return t
+        except Exception:
+            pass
+    return None
+
+
+DISMISS = ["Got it", "Skip", "跳过", "Done", "完成", "知道了", "我知道了", "OK", "好", "Not now", "暂时不", "以后再说", "Cancel", "取消", "Close", "关闭"]
+
+
+def dismiss_popups(page, rounds=4):
+    """关掉 TikTok Studio 的提示弹窗 (新功能介绍、内容检查提示等)。只点「知道了/暂不/取消/关闭」这类不改设置的按钮"""
+    for _ in range(rounds):
+        modal = page.locator('div.TUXModal-overlay[data-transition-status="open"], div[role="dialog"], '
+                             '.react-joyride__tooltip, div[role="alertdialog"]')
+        try:
+            if not modal.count() or not modal.first.is_visible():
+                if page.locator('.react-joyride__overlay').count():
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(800)
+                    if page.locator('.react-joyride__overlay').count():
+                        page.locator('.react-joyride__overlay').first.click(timeout=3000, force=True)
+                    log("  关掉新功能引导")
+                    continue
+                return
+            text = " ".join(modal.first.inner_text(timeout=2000).split())[:160]
+        except Exception:
+            return
+        hit = None
+        for t in DISMISS:
+            btn = modal.first.get_by_role("button", name=t, exact=True)
+            try:
+                if btn.count() and btn.first.is_visible():
+                    btn.first.click(timeout=3000)
+                    hit = t
+                    break
+            except Exception:
+                pass
+        if not hit:
+            page.keyboard.press("Escape")
+            hit = "Esc"
+        log(f"  关掉弹窗（{hit}）：{text}")
+        page.wait_for_timeout(1200)
+
+
+def fill_caption(page, caption):
+    ed = page.locator('div[contenteditable="true"]').first
+    ed.wait_for(state="visible", timeout=180000)
+    page.wait_for_timeout(2500)
+    dismiss_popups(page)
+    ed.click()
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Backspace")
+    page.wait_for_timeout(500)
+    for i, line in enumerate(caption.split("\n")):
+        if i:
+            page.keyboard.press("Shift+Enter")
+        words = line.split(" ")
+        for j, w in enumerate(words):
+            page.keyboard.type(w, delay=35)
+            if w.startswith("#") or w.startswith("@"):
+                page.wait_for_timeout(1300)      # 等联想框
+                page.keyboard.press("Escape")    # 不选联想
+            if j < len(words) - 1:
+                page.keyboard.type(" ", delay=35)
+    page.wait_for_timeout(800)
+
+
+def set_visibility(page, want="Everyone"):
+    """「Who can see this post」明确选成所有人"""
+    box = page.locator('[data-e2e="video_visibility_container"]')
+    box.wait_for(state="attached", timeout=60000)
+    trig = box.locator('button[role="combobox"]').first
+    trig.scroll_into_view_if_needed()
+    cur = " ".join(trig.inner_text().split())
+    if cur != want:
+        trig.click()
+        page.wait_for_timeout(800)
+        opt = page.get_by_role("option", name=want, exact=True)
+        if not opt.count():
+            opt = page.locator('[role="listbox"], [role="dialog"]').get_by_text(want, exact=True)
+        opt.first.click(timeout=5000)
+        page.wait_for_timeout(800)
+        cur = " ".join(trig.inner_text().split())
+    if cur != want:
+        raise RuntimeError(f"可见范围没能设成 {want}（现在是 {cur}）")
+    log(f"  可见范围：{cur}")
+
+
+# ---------------- TikTok 自带定时发布 ----------------
+def ordinal(n):
+    return f"{n}{'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def schedule_target(page, hhmm, day_offset=0):
+    """按浏览器本地时区（环境指纹已按代理 IP 对齐，美国 IP 就是美国时间）算出要定的时刻"""
+    h, m = (int(x) for x in hhmm.split(":"))
+    m = m - m % 5
+    return page.evaluate("""([h,m,off])=>{const n=new Date();let t=new Date(n.getFullYear(),n.getMonth(),n.getDate(),h,m);
+        if(t.getTime()<n.getTime()+20*60000)t.setDate(t.getDate()+1);t.setDate(t.getDate()+off);
+        return {y:t.getFullYear(),mo:t.getMonth(),d:t.getDate(),h:t.getHours(),mi:t.getMinutes(),dow:t.getDay(),ts:t.getTime(),
+                tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}""", [h, m, day_offset])
+
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December"]
+DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
+def set_schedule(page, hhmm, day_offset=0):
+    """「When to post」选 Schedule，并选好日期和时间。返回目标时刻信息"""
+    t = schedule_target(page, hhmm, day_offset)
+    box = page.locator('[data-e2e="schedule_container"]')
+    box.scroll_into_view_if_needed()
+    box.locator('input[name="postSchedule"][value="schedule"]').locator("xpath=..").click()
+    page.wait_for_timeout(1500)
+    allow = page.get_by_role("button", name="Allow", exact=True)
+    if allow.count() and allow.first.is_visible():     # 「允许视频先存到 TikTok 服务器再定时发」，用户已同意
+        allow.first.click()
+        log("  定时发布授权：Allow")
+        page.wait_for_timeout(1500)
+    # 日期
+    dcb = page.get_by_label("Select date").first
+    dcb.click()
+    page.wait_for_timeout(800)
+    pop = page.locator(f'[id="{dcb.get_attribute("aria-controls")}"]')
+    for _ in range(12):
+        title = " ".join(pop.locator(".DatePicker__title").inner_text().split())
+        if title == f"{MONTHS[t['mo']]} {t['y']}":
+            break
+        pop.get_by_label("Next month").click()
+        page.wait_for_timeout(400)
+    day = pop.locator(f'button[aria-label="{DAYS[t["dow"]]}, {MONTHS[t["mo"]]} {ordinal(t["d"])}, {t["y"]}"]')
+    if not day.count() or day.first.get_attribute("data-disabled") == "true":
+        raise RuntimeError(f"TikTok 不允许定在 {t['mo'] + 1}月{t['d']}日（可能超过可预约的天数）")
+    day.first.click()
+    page.wait_for_timeout(800)
+    # 时间
+    tcb = page.get_by_label("Select time").first
+    if tcb.get_attribute("aria-expanded") != "true":
+        tcb.click()
+        page.wait_for_timeout(800)
+    tpop = page.locator(f'[id="{tcb.get_attribute("aria-controls")}"]')
+    for lab in (f"Hours {t['h']:02d}", f"Minutes {t['mi']:02d}"):
+        opt = tpop.locator(f'button[aria-label="{lab}"]').first
+        opt.scroll_into_view_if_needed()
+        opt.click()
+        page.wait_for_timeout(500)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(600)
+    want_d = f"{MONTHS[t['mo']][:3]} {t['d']}, {t['y']}"
+    want_t = f"{t['h']:02d}:{t['mi']:02d}"
+    got_d = " ".join(dcb.inner_text().split())
+    got_t = " ".join(tcb.inner_text().split())
+    if got_d != want_d or got_t != want_t:
+        raise RuntimeError(f"定时没选对：想要 {want_d} {want_t}，页面上是 {got_d} {got_t}")
+    t["label"] = f"{t['mo'] + 1:02d}-{t['d']:02d} {want_t}"
+    log(f"  定时发布：{want_d} {want_t}（{t['tz']}）")
+    return t
+
+
+# ---------------- 作品列表 / 数据 ----------------
+CONTENT_URL = "https://www.tiktok.com/tiktokstudio/content"
+
+
+def fetch_posts(page):
+    """打开 Studio 作品页，读页面自带的数据：(账号名, [作品…])"""
+    import html as _html
+    page.goto(CONTENT_URL, wait_until="domcontentloaded", timeout=90000)
+    page.wait_for_timeout(5000)
+    h = _html.unescape(page.content())
+    m = re.search(r'"uniqueId":"([^"]+)"', h) or re.search(r'"unique_id":"([^"]+)"', h)
+    handle = m.group(1) if m else ""
+    items = []
+    k = h.find('"firstBatchQueryItems":')
+    if k >= 0:
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(h[k + len('"firstBatchQueryItems":'):])
+            items = obj.get("item_list") or []
+        except ValueError:
+            pass
+    return handle, items
+
+
+def fetch_profile(page, handle):
+    """读公开主页上的粉丝数、总获赞、作品数（只读）"""
+    page.goto(f"https://www.tiktok.com/@{handle}", wait_until="domcontentloaded", timeout=90000)
+    page.wait_for_timeout(4000)
+    h = page.content()
+    out = {}
+    for key, name in (("followerCount", "followers"), ("followingCount", "following"),
+                      ("heartCount", "hearts"), ("videoCount", "videos")):
+        m = re.search(r'"%s":(\d+)' % key, h)
+        if m:
+            out[name] = int(m.group(1))
+    return out
+
+
+def norm(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def post_state(p):
+    if p.get("in_review"):
+        return "审核中"
+    if str(p.get("status")) not in ("102", ""):
+        return f"异常({p.get('status')})"
+    return "公开" if str(p.get("visibility")) == "1" else f"非公开({p.get('visibility')})"
+
+
+def match_post(item, posts):
+    if item.get("post_id"):
+        return next((p for p in posts if p.get("item_id") == item["post_id"]), None)
+    cap = norm(item.get("caption"))
+    since = 0
+    if item.get("posted_at"):
+        try:
+            since = datetime.datetime.fromisoformat(item["posted_at"]).timestamp() - 3600
+        except ValueError:
+            pass
+    for p in posts:
+        if norm(p.get("desc")) == cap and float(p.get("create_time") or 0) >= since:
+            return p
+    return None
+
+
+def sync_account(page, acc, do_comments=True):
+    """读账号名和每条作品的数据，回填到队列；需要时补发置顶评论"""
+    handle, posts = fetch_posts(page)
+    if not handle:
+        raise RuntimeError("读不到账号信息，可能掉登录了，请打开窗口重新登录")
+    n = lambda p, k: int(p.get(k) or 0)
+    plist = [{"id": p.get("item_id"), "desc": p.get("desc") or "", "created": int(float(p.get("create_time") or 0)),
+              "state": post_state(p), "views": n(p, "play_count"), "likes": n(p, "like_count"),
+              "comments": n(p, "comment_count"), "shares": n(p, "share_count"), "saves": n(p, "favorite_count"),
+              "cover": (p.get("cover_url") or [""])[0], "dur": round((p.get("duration") or 0) / 1000, 1)} for p in posts]
+    profile = {}
+    try:
+        profile = fetch_profile(page, handle)
+    except Exception as e:
+        log(f"  读主页粉丝数失败：{e}")
+    st = read_json(LOGS / "accounts_state.json", {})
+    st.setdefault(acc["name"], {}).update({"handle": handle, "synced_at": now().isoformat(timespec="seconds"),
+                                           "posts": plist, **({"profile": profile} if profile else {})})
+    write_json(LOGS / "accounts_state.json", st)
+    # 每天一份快照，用来画趋势
+    hist = read_json(LOGS / "stats_history.json", {})
+    snap = {k: sum(p[k] for p in plist) for k in ("views", "likes", "comments", "shares", "saves")}
+    snap["posts"] = len(plist)
+    if profile.get("followers") is not None:
+        snap["followers"] = profile["followers"]
+    hist.setdefault(acc["name"], {})[today()] = snap
+    write_json(LOGS / "stats_history.json", hist)
+    log(f"{acc['name']}：实际登录的账号 @{handle or '?'}，作品 {len(posts)} 条"
+        + (f"，粉丝 {profile['followers']}" if profile.get("followers") is not None else ""))
+    for it in load_queue():
+        if it.get("account") != acc["name"] or it.get("status") != "posted":
+            continue
+        p = match_post(it, posts)
+        if not p:
+            continue
+        it["post_id"] = p["item_id"]
+        it["url"] = f"https://www.tiktok.com/@{handle}/video/{p['item_id']}"
+        it["stats"] = {"state": post_state(p), "views": int(p.get("play_count") or 0),
+                       "likes": int(p.get("like_count") or 0), "comments": int(p.get("comment_count") or 0),
+                       "shares": int(p.get("share_count") or 0), "at": now().isoformat(timespec="seconds")}
+        if float(it.get("scheduled_ts") or 0) > time.time():
+            it["stats"]["state"] = f"定时中（{it['scheduled_for']}）"
+        log(f"  {it['file']}：{it['stats']['state']}，播放 {it['stats']['views']}，赞 {it['stats']['likes']}")
+        if do_comments and (it.get("pinned_comment") or "").strip() and not it.get("comment_done") \
+                and it["stats"]["state"] == "公开":
+            try:
+                it["comment_pinned"] = bool(post_pinned_comment(page, it["url"], it["pinned_comment"].strip()))
+                it["comment_done"] = now().isoformat(timespec="seconds")
+                it["comment_error"] = ""
+            except Exception as e:
+                it["comment_error"] = str(e)[:300]
+                it["last_shot"] = shot(page, "comment_error")
+                alert(acc["name"], f"置顶评论没发成：{it['file']}", toast=False)
+        save_item(it)
+    return handle
+
+
+# ---------------- 置顶评论 ----------------
+def post_pinned_comment(page, url, text):
+    page.goto(url, wait_until="domcontentloaded", timeout=90000)
+    page.wait_for_timeout(6000)
+    dismiss_popups(page)
+    page.locator('[data-e2e="comment-icon"]').first.click(force=True)
+    box = page.locator('[data-e2e="comment-input"] [contenteditable="true"]').first
+    box.wait_for(state="visible", timeout=30000)
+    mine = page.locator('[data-e2e^="comment-level-1"]', has_text=text)
+    page.wait_for_timeout(3000)
+    if not mine.count():
+        box.click(force=True)
+        box.focus()
+        page.keyboard.insert_text(text)
+        page.wait_for_timeout(800)
+        page.locator('button[data-e2e="comment-post"]').first.click()
+        log(f"  已发评论：{text}")
+        for _ in range(20):
+            page.wait_for_timeout(1000)
+            if mine.count():
+                break
+        else:
+            raise RuntimeError("评论发出后没在列表里看到")
+    else:
+        log("  评论已经在了，不重复发")
+    # 置顶：悬停这条评论 → 「…」 → Pin
+    item = mine.first.locator("xpath=ancestor-or-self::*[.//*[@data-e2e][contains(@data-e2e,'more') or "
+                              "contains(@aria-label,'More') or contains(@aria-label,'more')]][1]")
+    target = item if item.count() else mine.first
+    target.hover()
+    page.wait_for_timeout(800)
+    more = target.locator('[data-e2e*="more"], [aria-label*="ore"], [aria-haspopup]')
+    if not more.count():
+        log("  找不到评论的「…」菜单，评论已发，需要在手机 App 里置顶")
+        return False
+    more.last.click(force=True)
+    page.wait_for_timeout(1000)
+    pin = page.get_by_text(re.compile(r"^\s*(Pin|置顶)\s*$"))
+    if not pin.count():
+        page.keyboard.press("Escape")
+        if page.get_by_text(re.compile(r"^\s*(Unpin|取消置顶)\s*$")).count():
+            log("  已经置顶过")
+            return True
+        log("  网页版没有置顶功能，评论已发，需要在手机 App 里长按置顶")
+        return False
+    pin.first.click()
+    page.wait_for_timeout(2000)
+    log("  已置顶评论")
+    return True
+
+
+def wait_post_ready(page, minutes=15):
+    btn = page.locator('button[data-e2e="post_video_button"]')
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        try:
+            if btn.count() and btn.first.is_enabled() and btn.first.get_attribute("aria-disabled") != "true":
+                busy = sum(page.get_by_text(t, exact=False).count() for t in ("上传中", "Uploading", "正在上传"))
+                if not busy:
+                    return btn.first
+        except Exception:
+            pass
+        page.wait_for_timeout(3000)
+    raise RuntimeError("等了 15 分钟视频还没传完，发布按钮一直不可用")
+
+
+def publish_one(cfg, ctx, item, live, slot=0):
+    video = core.output_dir(cfg) / item["file"]
+    if not video.exists():
+        raise RuntimeError(f"找不到视频文件：{video.name}")
+    if not (item.get("caption") or "").strip():
+        raise RuntimeError("这条还没写文案")
+    page, ok = open_upload(ctx)
+    if not ok:
+        item["last_shot"] = shot(page, "not_logged_in")
+        raise RuntimeError("上传页没打开：这个环境里 TikTok 多半没登录")
+    page.set_input_files('input[type="file"]', str(video))
+    log(f"  已选择视频 {video.name}，上传中…")
+    try:
+        fill_caption(page, item["caption"])
+        set_visibility(page, "Everyone")
+        sch = cfg.get("tiktok_schedule") or {}
+        item.pop("scheduled_for", None)
+        if sch.get("enabled"):
+            t = set_schedule(page, sch.get("time") or "19:00", slot)
+            item["scheduled_for"], item["scheduled_ts"] = t["label"], t["ts"] / 1000
+        else:
+            item["scheduled_for"], item["scheduled_ts"] = "", 0
+        btn = wait_post_ready(page)
+        dismiss_popups(page)
+    except Exception:
+        item["last_shot"] = shot(page, "error")
+        raise
+    item["last_shot"] = shot(page, "ready")
+    if not live:
+        log("  演练完成：视频已传完、文案已填好" + ("、定时已选好" if item.get("scheduled_for") else "")
+            + "，停在发布按钮前（没有发布）")
+        return "dry-ok"
+    btn.click()
+    for _ in range(4):           # 可能弹出「继续发布 / 立即发布」确认框
+        page.wait_for_timeout(2500)
+        click_button(page, ["立即发布", "Post now", "继续发布", "Continue", "Schedule", "定时发布"])
+    end = time.time() + 150
+    while time.time() < end:
+        if "tiktokstudio/content" in page.url or any(page.get_by_text(t, exact=False).count()
+                                                       for t in ("已发布", "视频已发布", "Your video has been", "Manage your posts", "管理你的作品")):
+            item["last_shot"] = shot(page, "posted")
+            return "posted"
+        page.wait_for_timeout(3000)
+    item["last_shot"] = shot(page, "post_unknown")
+    raise RuntimeError("点了发布，但没等到发布成功的页面，请到 TikTok 上确认这条有没有发出去")
+
+
+alert = core.alert
+
+
+def runway_check(cfg, acc, toast):
+    left = sum(1 for it in load_queue() if it.get("account") == acc["name"] and it.get("status") in ("pending", "dry-ok"))
+    days = left // max(acc.get("daily_limit", 1), 1)
+    if days < 3:
+        alert(acc["name"], f"队列里只剩 {left} 条待发（约 {days} 天），记得补视频", "warn", toast)
+
+
+def process(cfg, acc, items, live, sync_first=False, auto=False):
+    def go(ctx):
+        if sync_first:        # 先同步：昨天定时公开的作品补发置顶评论、更新数据
+            try:
+                sync_account(ctx.new_page(), acc)
+            except Exception as e:
+                alert(acc["name"], f"同步失败：{str(e).splitlines()[0][:150]}", toast=auto)
+        for slot, it in enumerate(items):
+            log(f"{acc['name']}：{'发布' if live else '演练'} {it['file']}")
+            it["last_run"] = now().isoformat(timespec="seconds")
+            try:
+                res = publish_one(cfg, ctx, it, live, slot)
+                it["status"] = res
+                it["last_error"] = ""
+                if res == "posted":
+                    it["posted_at"] = now().isoformat(timespec="seconds")
+                    log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
+            except Exception as e:
+                it["status"] = "failed"
+                it["last_error"] = str(e)
+                log(f"{acc['name']}：失败 {it['file']}：{e}")
+                with open(LOGS / f"{today()}.log", "a", encoding="utf-8") as f:
+                    f.write(traceback.format_exc() + "\n")
+                if live:
+                    alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto)
+            save_item(it)
+            time.sleep(15)
+        if live and any(it.get("status") == "posted" for it in items):
+            try:          # 记下作品链接；刚发的通常还在审核，置顶评论等下次同步时补
+                sync_account(ctx.new_page(), acc)
+            except Exception as e:
+                log(f"{acc['name']}：同步作品数据失败：{e}")
+    try:
+        with_env(cfg, acc, go)
+    except Exception as e:
+        log(f"{acc['name']}：环境打开失败：{e}")
+        if live:
+            alert(acc["name"], f"环境打开失败（代理不通或窗口打不开）：{str(e).splitlines()[0][:150]}", toast=auto)
+        for it in items:
+            if it.get("status") in ("pending", "dry-ok"):
+                it["last_error"] = f"环境打开失败：{e}"
+                save_item(it)
+
+
+# ---------------- 命令 ----------------
+def find_acc(cfg, name):
+    for a in cfg["accounts"]:
+        if a["name"] == name:
+            return a
+    sys.exit(f"没有账号 {name}（在面板「账号管理」里加）")
+
+
+def cmd_check(name):
+    cfg = load_cfg()
+    acc = find_acc(cfg, name)
+    with core.Lock(f"检查 {acc['name']} 登录"):
+        def go(ctx):
+            page, ok = open_upload(ctx)
+            s = shot(page, f"check_{safe(acc['name'])}")
+            log(f"{acc['name']}：{'已登录，上传页正常' if ok else '没登录或上传页打不开'}（截图 {s}）")
+            st = read_json(LOGS / "accounts_state.json", {})
+            st.setdefault(acc["name"], {}).update({"ok": ok, "at": now().isoformat(timespec="seconds"), "shot": s})
+            write_json(LOGS / "accounts_state.json", st)
+            if ok:
+                try:
+                    sync_account(page, acc)
+                except Exception as e:
+                    log(f"{acc['name']}：同步作品数据失败：{e}")
+        try:
+            with_env(cfg, acc, go)
+        except Exception as e:
+            log(f"{acc['name']}：检查失败：{e}")
+
+
+def cmd_run(live=False, account=None, item=None):
+    cfg = load_cfg()
+    q = load_queue()
+    with core.Lock(("发布" if live else "演练") + (f" {item}" if item else "")):
+        if item:
+            ids = [s for s in item.split(",") if s]
+            chosen = [x for x in q if x["id"] in ids]
+            if not chosen:
+                sys.exit("队列里没有这些条目")
+            by_acc = {}
+            for it in chosen:
+                by_acc.setdefault(it["account"], []).append(it)
+            for name, items in by_acc.items():
+                process(cfg, find_acc(cfg, name), items, live)
+            return
+        accs = [find_acc(cfg, account)] if account else [x for x in cfg["accounts"] if x.get("enabled")]
+        for acc in accs:
+            room = (acc.get("daily_limit", 1) - posted_today(q, acc["name"])) if live else 1
+            items = [it for it in q if it.get("account") == acc["name"] and it["status"] in ("pending", "dry-ok")][:max(room, 0)]
+            if not items:
+                log(f"{acc['name']}：今天没有要{'发' if live else '演练'}的（队列空或到了每日上限）")
+                if not live:
+                    continue
+            if live and acc.get("backend") == "tkfarm" and not acc.get("profile"):
+                alert(acc["name"], "启用了但没绑定 tk-farm 环境，跳过", toast=True)
+                continue
+            process(cfg, acc, items, live, sync_first=live, auto=live)
+            if live:
+                runway_check(cfg, acc, toast=True)
+
+
+def add_to_queue(files, account, caption="", pinned_comment=""):
+    q = load_queue()
+    have = {it["file"] for it in q}
+    n = 0
+    for f in files:
+        if f in have:
+            continue
+        q.append({"id": uuid.uuid4().hex[:8], "file": f, "account": account, "caption": caption,
+                  "pinned_comment": pinned_comment, "status": "pending", "added": now().strftime("%Y-%m-%d %H:%M")})
+        n += 1
+    write_json(QUEUE_FILE, q)
+    return n

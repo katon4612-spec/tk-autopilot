@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TK Autopilot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --pri:#ff2d6f;--pri-h:#e81e5e;--pri-bg:#fff0f5;--pri-ring:rgba(255,45,111,.16);
+  --grad:linear-gradient(135deg,#ff3d7f 0%,#ff6a5c 55%,#ff9a4d 100%);
+  --bg:#f5f6fa;--card:#fff;--ink:#141824;--sub:#5b6170;--mute:#98a0ae;--line:#eceef3;--row:#f7f8fb;
+  --ok:#12a150;--okbg:#e7f8ee;--warn:#d97706;--warnbg:#fff6e5;--bad:#e5484d;--badbg:#fff0f0;--blue:#4f6bff;--bluebg:#eef1ff;
+  --side:#0f1117;--side2:#1a1d26;--sideink:#9aa1b0;
+  --r:16px;--shadow:0 1px 2px rgba(16,24,40,.04),0 10px 30px -14px rgba(16,24,40,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",-apple-system,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);display:flex;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:13px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#d5d9e2;border-radius:10px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#b9bfcc;background-clip:content-box;border:3px solid transparent}
+
+/* ---------- 侧边栏（深色） ---------- */
+aside{width:224px;flex:none;background:var(--side);display:flex;flex-direction:column;position:relative;overflow:hidden}
+aside:before{content:"";position:absolute;width:260px;height:260px;left:-90px;top:-120px;background:radial-gradient(circle,rgba(255,45,111,.35),transparent 65%);pointer-events:none}
+.logo{height:72px;display:flex;align-items:center;gap:11px;padding:0 22px;font-weight:700;font-size:17px;color:#fff;letter-spacing:.2px;position:relative}
+.logo i{font-style:normal;width:34px;height:34px;border-radius:11px;background:var(--grad);display:grid;place-items:center;font-size:18px;
+  box-shadow:0 6px 18px -4px rgba(255,45,111,.6)}
+.menu{padding:8px 12px;flex:1;position:relative}
+.menu a{display:flex;align-items:center;gap:11px;padding:10px 14px;margin-bottom:3px;border-radius:11px;color:var(--sideink);cursor:pointer;user-select:none;
+  transition:background .15s,color .15s;position:relative}
+.menu a:hover{background:rgba(255,255,255,.05);color:#e6e8ee}
+.menu a.on{background:rgba(255,255,255,.08);color:#fff;font-weight:600}
+.menu a.on:before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--grad)}
+.menu a svg{width:18px;height:18px;flex:none;opacity:.9}
+.menu a.on svg{color:#ff6b9a}
+.menu a .n{margin-left:auto;font-size:11.5px;background:rgba(255,255,255,.07);color:var(--sideink);padding:1px 8px;border-radius:20px;font-weight:500}
+.menu a.on .n{background:var(--grad);color:#fff}
+.status{margin:14px;padding:14px 15px;border-radius:14px;background:var(--side2);border:1px solid rgba(255,255,255,.06);font-size:12.5px;color:var(--sideink);position:relative}
+.status b{display:flex;align-items:center;font-size:13px;color:#fff;margin-bottom:6px}
+.status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:8px;box-shadow:0 0 0 3px rgba(74,222,128,.15)}
+.status.busy .dot{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.2);animation:pulse 1s infinite}
+.status.busy b{color:#fbbf24}
+@keyframes pulse{50%{opacity:.35}}
+.status .row{display:flex;justify-content:space-between;margin-top:4px}
+.status .row span:last-child{color:#e6e8ee}
+.status button{margin-top:10px;width:100%;background:transparent;border-color:rgba(255,255,255,.15);color:#fff}
+.status button:hover{border-color:var(--bad);color:#ff8a8d}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;position:relative;
+  background:radial-gradient(900px 380px at 100% -10%,rgba(255,61,127,.07),transparent 60%),radial-gradient(700px 300px at 0% 0%,rgba(79,107,255,.05),transparent 60%),var(--bg)}
+.top{height:76px;flex:none;display:flex;align-items:center;padding:0 32px;gap:14px}
+.top h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.2px}
+.top .desc{color:var(--mute);font-size:13px;padding-top:4px}
+.top .sp{flex:1}
+.content{flex:1;overflow:auto;padding:4px 32px 32px}
+.card{background:var(--card);border-radius:var(--r);border:1px solid rgba(15,23,42,.05);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar .sp{flex:1}
+.toolbar>b{font-size:15px}
+
+/* ---------- 按钮 / 表单 ---------- */
+.btn{height:36px;padding:0 16px;border:1px solid #e3e6ee;background:#fff;border-radius:11px;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:6px;
+  white-space:nowrap;font-weight:500;transition:all .15s;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.btn:hover{border-color:#cfd4df;background:#fafbfc}
+.btn.pri{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 16px -6px rgba(255,45,111,.55)}
+.btn.pri:hover{filter:brightness(1.05);box-shadow:0 8px 20px -6px rgba(255,45,111,.65);transform:translateY(-1px)}
+.btn.danger:hover{border-color:#ffc9cb;color:var(--bad);background:var(--badbg)}
+.btn.sm{height:30px;padding:0 12px;font-size:12.5px;border-radius:9px}
+.btn.line{border-color:#ffc2d6;color:var(--pri);background:#fff}
+.btn.line:hover{background:var(--pri-bg)}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none!important;filter:none!important}
+.link{background:none;border:0;color:var(--pri);cursor:pointer;padding:2px 5px;border-radius:6px;font-weight:500;text-decoration:none}
+.link:hover{background:var(--pri-bg)}
+.link.red{color:var(--bad)}.link.red:hover{background:var(--badbg)}
+.link:disabled{color:var(--mute);cursor:not-allowed;background:none}
+a.link{display:inline-block;margin-top:4px;font-size:12.5px}
+select.f,input.f{height:36px;border:1px solid #e3e6ee;border-radius:11px;padding:0 12px;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input.f:focus,select.f:focus,textarea.f:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px var(--pri-ring)}
+textarea.f{width:100%;border:1px solid #e3e6ee;border-radius:12px;padding:10px 12px;resize:vertical;line-height:1.55}
+input[type=checkbox]{accent-color:var(--pri);width:15px;height:15px;cursor:pointer}
+.search{position:relative}
+.search input{padding-left:34px;width:230px;background:var(--row);border-color:transparent}
+.search input:focus{background:#fff}
+.search svg{position:absolute;left:12px;top:10px;width:16px;color:var(--mute)}
+
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:separate;border-spacing:0}
+th{background:#fbfbfd;color:var(--mute);font-weight:600;text-align:left;padding:12px 14px;font-size:12px;letter-spacing:.3px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:#fcfcfe}
+th.ck,td.ck{width:46px;text-align:center}
+td.op{white-space:nowrap}
+.thumb{width:44px;height:78px;object-fit:cover;border-radius:10px;background:#eceef3;cursor:pointer;display:block;box-shadow:0 4px 12px -4px rgba(16,24,40,.25);transition:transform .15s}
+.thumb:hover{transform:scale(1.04)}
+.vcell{display:flex;gap:14px;align-items:center}
+.vname{font-weight:600;word-break:break-all;line-height:1.4}
+.sub{color:var(--mute);font-size:12px}
+.cap{max-width:380px;color:var(--sub);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.cap.nocap{color:var(--bad);font-weight:500}
+.tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.s-pending{background:var(--bluebg);color:var(--blue)}
+.s-dry-ok{background:var(--warnbg);color:var(--warn)}
+.s-posted{background:var(--okbg);color:var(--ok)}
+.s-failed{background:var(--badbg);color:var(--bad)}
+.s-none{background:var(--row);color:var(--mute)}
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--sub);background:var(--row);border:1px solid var(--line)}
+.errline{color:var(--bad);font-size:12px;max-width:380px;margin-top:4px}
+.foot{display:flex;align-items:center;padding:14px 20px;color:var(--sub);font-size:13px;gap:12px;border-top:1px solid var(--line);background:#fcfcfe}
+.foot .sp{flex:1}
+.empty{padding:70px 0;text-align:center;color:var(--mute)}
+.empty .btn{margin-top:14px}
+
+/* 开关 */
+.sw{position:relative;width:40px;height:22px;display:inline-block;cursor:pointer;vertical-align:middle}
+.sw input{display:none}
+.sw span{position:absolute;inset:0;background:#d7dbe4;border-radius:22px;transition:.2s}
+.sw span:after{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw input:checked+span{background:var(--grad)}
+.sw input:checked+span:after{left:20px}
+
+/* ---------- 成片库 ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:16px;padding:20px}
+.v{border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;position:relative;transition:transform .18s,box-shadow .18s;border:1px solid var(--line)}
+.v:hover{transform:translateY(-3px);box-shadow:0 14px 30px -12px rgba(16,24,40,.25)}
+.v img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:#eceef3}
+.v .n{font-size:12.5px;padding:9px 11px 10px;line-height:1.4}
+.v .n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.v .cb{position:absolute;top:10px;left:10px;width:22px;height:22px;border-radius:7px;border:2px solid #fff;background:rgba(0,0,0,.22);backdrop-filter:blur(4px);display:grid;place-items:center;color:#fff;font-size:13px}
+.v.sel{border-color:transparent;box-shadow:0 0 0 2.5px var(--pri),0 14px 30px -12px rgba(255,45,111,.45)}
+.v.sel .cb{background:var(--pri);border-color:var(--pri)}
+.v .badge{position:absolute;top:10px;right:10px;backdrop-filter:blur(6px)}
+.v .play{position:absolute;right:10px;bottom:64px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.9);color:var(--pri);display:grid;place-items:center;font-size:12px;opacity:0;transition:.18s;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.v:hover .play{opacity:1}
+
+/* ---------- 抽屉 / 弹层 ---------- */
+.mask{position:fixed;inset:0;background:rgba(15,17,23,.38);backdrop-filter:blur(3px);display:none;z-index:20}
+.mask.on{display:block}
+.drawer{position:fixed;top:12px;right:12px;bottom:12px;width:540px;background:#fff;z-index:21;transform:translateX(110%);transition:transform .26s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;
+  box-shadow:0 30px 60px -20px rgba(16,24,40,.35);border-radius:20px;overflow:hidden}
+.drawer.on{transform:none}
+.drawer .hd{height:64px;flex:none;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+.drawer .hd .x{margin-left:auto;cursor:pointer;color:var(--mute);font-size:20px;background:var(--row);border:0;width:32px;height:32px;border-radius:10px}
+.drawer .hd .x:hover{color:var(--ink)}
+.drawer .bd{flex:1;overflow:auto;padding:22px 24px}
+.drawer .ft{flex:none;padding:14px 24px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:#fcfcfe}
+.fi{margin-bottom:18px}
+.fi label{display:block;color:var(--sub);font-size:13px;margin-bottom:7px;font-weight:500}
+.fi label.sw{display:inline-block;margin:0}
+.fi label .req{color:var(--bad)}
+.fi .help{color:var(--mute);font-size:12px;margin-top:6px;line-height:1.6}
+.fi .row{display:flex;gap:8px;flex-wrap:wrap}
+.prev{display:flex;gap:16px;margin-bottom:20px;padding:14px;background:linear-gradient(135deg,#fff5f8,#f6f7fb);border-radius:14px}
+.prev img{width:76px;height:135px;object-fit:cover;border-radius:10px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(16,24,40,.35)}
+.newenv{margin-top:12px;padding:16px;border:1px dashed #ffc2d6;border-radius:14px;background:#fffafc}
+.newenv .fi{margin-bottom:12px}
+.lb{display:block;color:var(--sub);font-size:12.5px;margin-bottom:5px}
+.alert{padding:11px 14px;border-radius:12px;font-size:13px;margin-bottom:16px;border:1px solid transparent}
+.alert.err{background:var(--badbg);color:#c2373c;border-color:#ffd6d7}
+#viewer{position:fixed;inset:0;background:rgba(10,11,15,.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:40}
+#viewer.on{display:flex}
+#viewer video,#viewer img{max-height:90vh;max-width:90vw;border-radius:16px;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+#toast{position:fixed;top:22px;left:50%;transform:translate(-50%,-12px);background:#141824;color:#fff;padding:11px 18px 11px 16px;border-radius:12px;box-shadow:0 14px 34px -10px rgba(0,0,0,.4);
+  font-size:13px;opacity:0;transition:.22s;pointer-events:none;z-index:50;display:flex;align-items:center;gap:8px}
+#toast:before{content:"✓";width:18px;height:18px;border-radius:50%;background:var(--ok);display:grid;place-items:center;font-size:11px}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.err:before{content:"!";background:var(--bad)}
+pre.log{background:#0d1017;color:#c9d1d9;margin:0;padding:18px 20px;height:calc(100vh - 250px);min-height:300px;overflow:auto;font:12.5px/1.7 "Cascadia Code",Consolas,monospace;white-space:pre-wrap}
+.form{padding:24px 28px;max-width:760px}
+.form .fi{display:grid;grid-template-columns:120px 1fr;align-items:start;gap:14px}
+.form .fi>label{padding-top:8px;margin:0}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:10px 14px;padding:0 28px 20px;max-width:760px;color:var(--sub)}
+.kv b{color:var(--ink);font-weight:600}
+.steps{margin:0;padding:0 28px 26px 46px;color:var(--sub);line-height:2;max-width:780px}
+
+/* ---------- 概览卡片 ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);border:1px solid rgba(15,23,42,.05);display:flex;gap:14px;align-items:center}
+.kpi .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:19px;flex:none}
+.kpi .v1{font-size:22px;font-weight:700;line-height:1.15;letter-spacing:-.3px}
+.kpi .l1{font-size:12.5px;color:var(--mute)}
+.kpi.k1 .ic{background:#fff0f5}.kpi.k2 .ic{background:#e7f8ee}.kpi.k3 .ic{background:#eef1ff}.kpi.k4 .ic{background:#fff6e5}
+/* ---------- 数据统计 ---------- */
+.seg{display:inline-flex;background:var(--row);border-radius:11px;padding:3px;gap:2px}
+.seg a{padding:6px 14px;border-radius:9px;cursor:pointer;color:var(--sub);font-weight:500;user-select:none;font-size:13px}
+.seg a.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.seg.sm a{padding:4px 11px;font-size:12px}
+.st-kpis{grid-template-columns:repeat(6,minmax(0,1fr));padding:18px 20px;margin:0}
+.st-kpis .kpi{box-shadow:none;background:var(--row);border:0;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px}
+.st-kpis .kpi .d{font-size:12px;font-weight:600}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.st-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+.st-chart{padding:14px 20px 18px;height:260px}
+.st-chart svg{width:100%;height:100%;overflow:visible}
+.st-top{padding:8px 20px 16px}
+.st-top .r{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.st-top .r:last-child{border:0}
+.st-top .rk{width:22px;height:22px;border-radius:7px;background:var(--row);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--sub);flex:none}
+.st-top .r:nth-child(1) .rk{background:var(--grad);color:#fff}
+.st-top .bar{height:6px;border-radius:6px;background:var(--grad);margin-top:5px}
+.st-top .t{flex:1;min-width:0}.st-top .t div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.cover{width:40px;height:54px;border-radius:8px;object-fit:cover;background:#eceef3;display:block}
+th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--ink)}th.sort.on{color:var(--pri)}
+td.num{font-variant-numeric:tabular-nums;font-weight:600}
+.empty-st{padding:50px 0;text-align:center;color:var(--mute)}
+/* ---------- 素材库 ---------- */
+.mat-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mat-kpis .kpi{padding:14px 16px}
+.mgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.v .res{position:absolute;right:10px;top:10px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:7px;background:rgba(0,0,0,.45);color:#fff;backdrop-filter:blur(4px)}
+.v .res.hd{background:rgba(18,161,80,.85)}
+.v .mk{position:absolute;left:10px;top:40px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;color:#fff}
+.v .mk.good{background:#f59e0b}.v .mk.used{background:#4f6bff}.v .mk.bad{background:#e5484d}
+.v.dim img{filter:grayscale(.7) opacity(.55)}
+.v .ig{position:absolute;right:10px;bottom:72px;width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:12px;color:#c13584;text-decoration:none;opacity:0;transition:.15s}
+.v:hover .ig{opacity:1}
+.v .n .au{font-weight:600}
+.selbar{display:none;align-items:center;gap:8px;padding:10px 20px;background:#fff7fa;border-bottom:1px solid #ffe0ea}
+.selbar.on{display:flex}.selbar .sp{flex:1}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding:20px}
+.flow .st{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;background:#fcfcfe;position:relative}
+.flow .st .no{width:26px;height:26px;border-radius:9px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.flow .st b{font-size:15px}.flow .st .big{font-size:22px;font-weight:700}.flow .st .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Cascadia Code",Consolas,monospace;color:var(--sub);max-height:420px;overflow:auto}
+.v .score{position:absolute;left:10px;bottom:72px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:7px;background:rgba(255,45,111,.85);color:#fff}
+@media (max-width:1300px){.flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1300px){.mat-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1300px){.st-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.st-grid{grid-template-columns:1fr}}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="logo"><i>🎬</i>TK Autopilot</div>
+  <nav class="menu" id="menu">
+    <a data-p="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>流水线</a>
+    <a data-p="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>发布队列<span class="n" id="nQueue">0</span></a>
+    <a data-p="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>数据统计</a>
+    <a data-p="mat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>素材库<span class="n" id="nMat">·</span></a>
+    <a data-p="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>成片库<span class="n" id="nLib">0</span></a>
+    <a data-p="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>账号管理<span class="n" id="nAcc">0</span></a>
+    <a data-p="tpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z M8 9h8M8 13h8M8 17h5"/></svg>文案模板</a>
+    <a data-p="sched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>定时</a>
+    <a data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设置</a>
+    <a data-p="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7M9 17h7"/></svg>运行日志</a>
+  </nav>
+  <div class="status" id="status">
+    <b><span class="dot"></span><span id="stText">空闲</span></b>
+    <div class="row"><span>今日已发</span><span id="stToday">0</span></div>
+    <div class="row"><span>每日自动</span><span id="stSched">未开启</span></div>
+    <button class="btn sm danger" id="stopBtn" style="display:none">停止任务</button>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="top"><h1 id="title">流水线</h1><span class="desc" id="desc"></span><span class="sp"></span>
+    <button class="btn sm" id="quitBtn">退出面板</button></div>
+  <div class="content">
+  <div id="alerts" style="display:none;margin-bottom:12px"></div>
+
+
+  <section data-page="home">
+    <div class="kpis" id="hKpis"></div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="toolbar"><b>流水线</b><span class="sub" id="hPreset"></span><span class="sp"></span>
+        <button class="btn pri" id="hDaily">▶ 一键跑全流程</button></div>
+      <div class="flow" id="hFlow"></div>
+    </div>
+    <div class="card"><div class="toolbar"><b>最近一次搜集报告</b><span class="sp"></span><span class="sub">完整报告在 data/reports/</span></div><pre class="report" id="hReport">还没有搜集过</pre></div>
+  </section>
+
+  <section data-page="set" hidden>
+    <div class="card">
+      <div class="toolbar"><b>设置</b><span class="sp"></span><span class="sub" id="setData"></span></div>
+      <div class="form" id="setForm"></div>
+    </div>
+  </section>
+
+  <section data-page="queue" hidden>
+    <div class="kpis">
+      <div class="kpi k1"><div class="ic">🎬</div><div><div class="v1" id="kTodo">0</div><div class="l1">待发视频</div></div></div>
+      <div class="kpi k2"><div class="ic">🚀</div><div><div class="v1" id="kToday">0</div><div class="l1">今日已发</div></div></div>
+      <div class="kpi k3"><div class="ic">▶</div><div><div class="v1" id="kViews">0</div><div class="l1">已发作品总播放</div></div></div>
+      <div class="kpi k4"><div class="ic">⏰</div><div><div class="v1" id="kSched" style="font-size:17px">未开启</div><div class="l1">每日自动运行</div></div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn pri" data-goto="lib">＋ 添加视频</button>
+        <button class="btn" id="qDry" disabled>演练选中</button>
+        <button class="btn" id="qLive" disabled>发布选中</button>
+        <button class="btn danger" id="qDel" disabled>移出选中</button>
+        <span class="sp"></span>
+        <select class="f" id="qAcc"><option value="">全部账号</option></select>
+        <select class="f" id="qStatus"><option value="todo">未发布</option><option value="">全部状态</option><option value="pending">待发</option><option value="dry-ok">演练通过</option><option value="failed">失败</option><option value="posted">已发布</option></select>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="f" id="qSearch" placeholder="搜索视频名或文案"></div>
+      </div>
+      <table>
+        <thead><tr><th class="ck"><input type="checkbox" id="qAll"></th><th style="width:56px">序号</th><th>视频</th><th>账号</th><th>文案</th><th>状态</th><th>发布时间</th><th style="width:220px">操作</th></tr></thead>
+        <tbody id="qBody"></tbody>
+      </table>
+      <div class="foot"><span id="qFoot"></span><span class="sp"></span>
+        <button class="btn line" id="runAllDry">按队列演练一轮</button>
+        <button class="btn pri" id="runAllLive">按每日上限发布</button></div>
+    </div>
+  </section>
+
+  <section data-page="mat" hidden>
+    <div class="kpis mat-kpis" id="mKpis"></div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="seg" id="mMark"><a data-m="" class="on">全部</a><a data-m="none">未标记</a><a data-m="good">⭐ 候选</a><a data-m="used">✔ 已用</a><a data-m="bad">✖ 不要</a></div>
+        <select class="f" id="mAuthor"></select>
+        <select class="f" id="mRes"><option value="">全部清晰度</option><option value="hd" selected>1080P 及以上</option><option value="sd">720P 及以下</option></select>
+        <select class="f" id="mDate"><option value="">全部日期</option><option value="1">今天下载</option><option value="3">最近 3 天</option><option value="7">最近 7 天</option></select>
+        <select class="f" id="mSort"><option value="t">按下载时间</option><option value="score">按画面评分</option></select>
+        <span class="sp"></span><button class="btn line" id="mAnalyze">分析新素材</button>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="f" id="mSearch" placeholder="搜博主或素材代码"></div>
+      </div>
+      <div class="selbar" id="mSelBar">
+        <b id="mSelN"></b>
+        <button class="btn sm" data-mk="good">⭐ 标为候选</button>
+        <button class="btn sm" data-mk="used">✔ 标为已用</button>
+        <button class="btn sm danger" data-mk="bad">✖ 不要</button>
+        <button class="btn sm" data-mk="">清除标记</button>
+        <span class="sp"></span><button class="link" id="mSelNone">取消选择</button>
+      </div>
+      <div class="grid mgrid" id="mGrid"></div>
+      <div class="foot"><span id="mFoot"></span><span class="sp"></span><button class="btn" id="mMore">加载更多</button></div>
+    </div>
+  </section>
+
+  <section data-page="lib" hidden>
+    <div class="card">
+      <div class="toolbar">
+        <span>加到账号</span><select class="f" id="addAcc"></select>
+        <button class="btn pri" id="addBtn" disabled>加入队列</button>
+        <button class="btn" id="selNone">取消选择</button>
+        <span class="sp"></span>
+        <label class="sub" style="display:flex;align-items:center;gap:6px"><span class="sw"><input type="checkbox" id="hideQueued" checked><span></span></span>隐藏已在队列的</label>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="f" id="vSearch" placeholder="搜索视频名"></div>
+      </div>
+      <div class="grid" id="vGrid"></div>
+      <div class="foot"><span id="vFoot"></span></div>
+    </div>
+  </section>
+
+  <section data-page="acc" hidden>
+    <div class="card">
+      <div class="toolbar"><button class="btn pri" id="accNew">＋ 新建账号</button><span class="sp"></span><span class="sub">每个 TikTok 号一个独立浏览器环境（登录状态、代理各自独立）</span></div>
+      <table>
+        <thead><tr><th style="width:56px">序号</th><th>账号</th><th>环境</th><th>代理</th><th>每日上限</th><th>今日已发</th><th>待发/可发天数</th><th>登录状态</th><th>启用</th><th style="width:200px">操作</th></tr></thead>
+        <tbody id="accBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-page="tpl" hidden>
+    <div class="card">
+      <div class="toolbar"><button class="btn pri" id="tplNew">＋ 新建模板</button><span class="sp"></span><span class="sub">在队列里编辑文案时可以一键套用</span></div>
+      <table>
+        <thead><tr><th style="width:56px">序号</th><th>模板内容</th><th style="width:140px">操作</th></tr></thead>
+        <tbody id="tplBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-page="sched" hidden>
+    <div class="card" style="margin-bottom:16px">
+      <div class="toolbar"><b>TikTok 定时发布（美国时间）</b></div>
+      <div class="form">
+        <div class="fi"><label>开启</label><div><label class="sw"><input type="checkbox" id="ttsOn"><span></span></label><div class="help">开启后，「发布」时视频会上传好、交给 TikTok 到点再公开，不再立刻发。电脑到点关机也不影响。</div></div></div>
+        <div class="fi"><label>公开时间</label><div><input type="time" class="f" id="ttsTime" value="19:00" step="300"><div class="help">按账号环境的时区（美国 IP 就是美国当地时间），5 分钟一档。离现在不到 20 分钟就顺延到明天；同一次发多条，按天往后排。</div></div></div>
+        <div class="fi"><label></label><div><button class="btn pri" id="ttsSave">保存设置</button></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="toolbar"><b>每日自动运行流水线</b></div>
+      <div class="form">
+        <div class="fi"><label>开启</label><div><label class="sw"><input type="checkbox" id="schOn"><span></span></label></div></div>
+        <div class="fi"><label>发布时间</label><div><input type="time" class="f" id="schTime" value="08:00"><div class="help">按这台电脑的时间。开了上面的 TikTok 定时后，这里只管「几点去跑」，什么时候公开由上面的时间决定。</div></div></div>
+        <div class="fi"><label></label><div><button class="btn pri" id="schSave">保存设置</button></div></div>
+      </div>
+      <div class="kv"><span>下次运行</span><b id="schNext">—</b><span>上次运行</span><b id="schLast">—</b></div>
+      <ol class="steps">
+        <li>到点后按「设置」里勾选的步骤跑：搜集 → 下载 → 分析 → 剪辑 → 进队列 → 发布。</li>
+        <li>发布这一步：「设置」里没打开「自动正式发布」时只演练（停在发布按钮前），要你在「发布队列」里确认再发。</li>
+        <li>每个「启用」的账号按队列顺序发下一条，最多「每日上限」条。发布时会弹出浏览器窗口，别去关它。</li>
+        <li>电脑需要开机并登录 Windows；错过的时间会在开机后补跑。</li>
+        <li>置顶评论：作品公开后点账号的「检查/同步」会自动发，置顶要在手机 App 里长按评论。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section data-page="stats" hidden>
+    <div class="card" style="margin-bottom:18px">
+      <div class="toolbar">
+        <div class="seg" id="stAcc"></div>
+        <span class="sub" id="stSynced"></span><span class="sp"></span>
+        <button class="btn line" id="stSync">↻ 同步最新数据</button>
+      </div>
+      <div class="kpis st-kpis" id="stKpis"></div>
+    </div>
+    <div class="st-grid">
+      <div class="card"><div class="toolbar"><b>每日趋势</b><span class="sp"></span>
+        <div class="seg sm" id="stMetric"><a data-m="views" class="on">播放</a><a data-m="likes">点赞</a><a data-m="followers">粉丝</a><a data-m="shares">分享</a></div></div>
+        <div id="stChart" class="st-chart"></div></div>
+      <div class="card"><div class="toolbar"><b>播放 Top 5</b></div><div id="stTop" class="st-top"></div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="toolbar"><b>作品明细</b><span class="sub" id="stCount"></span><span class="sp"></span><span class="sub">点表头排序</span></div>
+      <table><thead><tr id="stHead"></tr></thead><tbody id="stBody"></tbody></table>
+    </div>
+  </section>
+
+  <section data-page="log" hidden>
+    <div class="card">
+      <div class="toolbar"><span class="sub">最近的运行记录，每 2 秒刷新</span><span class="sp"></span><button class="btn" id="logClear">清空</button></div>
+      <pre class="log" id="log"></pre>
+    </div>
+  </section>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="drawer" id="drawer"><div class="hd"><span id="dTitle"></span><button class="x" id="dClose">×</button></div><div class="bd" id="dBody"></div><div class="ft" id="dFoot"></div></div>
+<div id="viewer"></div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS={pending:'待发',"dry-ok":'演练通过',posted:'已发布',failed:'失败'};
+const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','常用文案，编辑时一键套用'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
+let S={queue:[],accounts:[],templates:[],envs:[],accounts_state:{}},V=[],qSel=new Set(),vSel=new Set(),page='home',sched={},OV=null;
+
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err on':'on';clearTimeout(t._h);t._h=setTimeout(()=>t.className=err?'err':'',2600)}
+async function post(p,b,quiet){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});const j=await r.json();if(!r.ok){toast(j.error,1);throw j}if(!quiet&&j.msg&&j.msg!=='ok')toast(j.msg);return j}
+const get=p=>fetch(p).then(r=>r.json());
+const fmt=t=>t?t.replace('T',' ').slice(5,16):'';
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const postedToday=a=>S.queue.filter(i=>i.account===a&&(i.posted_at||'').startsWith(todayStr())).length;
+const busy=()=>!!S.running;
+
+function go(p){page=p;$$('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$$('section[data-page]').forEach(s=>s.hidden=s.dataset.page!==p);
+  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='home'||p==='set')loadOverview();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
+$('#menu').onclick=e=>{const a=e.target.closest('a');if(a)go(a.dataset.p)};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)go(g.dataset.goto)});
+
+function view(kind,f){$('#viewer').innerHTML=kind==='v'?`<video src="/video?f=${encodeURIComponent(f)}" controls autoplay></video>`:`<img src="/shot?f=${encodeURIComponent(f)}">`;$('#viewer').classList.add('on')}
+$('#viewer').onclick=e=>{if(e.target.id==='viewer'){$('#viewer').classList.remove('on');$('#viewer').innerHTML=''}};
+
+function openDrawer(title,body,foot){$('#dTitle').textContent=title;$('#dBody').innerHTML=body;$('#dFoot').innerHTML=foot;$('#mask').classList.add('on');$('#drawer').classList.add('on')}
+function closeDrawer(){$('#mask').classList.remove('on');$('#drawer').classList.remove('on')}
+$('#mask').onclick=closeDrawer;$('#dClose').onclick=closeDrawer;
+
+async function refresh(){
+  const s=await get('/api/state');const prevQ=JSON.stringify(S.queue),prevA=JSON.stringify([S.accounts,S.accounts_state,S.templates,S.envs]),wasBusy=busy();S=s;
+  $('#status').classList.toggle('busy',busy());$('#stText').textContent=busy()?'运行中：'+s.running.desc:'空闲';$('#stopBtn').style.display=busy()?'':'none';
+  $('#stToday').textContent=s.accounts.reduce((n,a)=>n+postedToday(a.name),0)+' 条';
+  $('#nQueue').textContent=s.queue.filter(i=>i.status!=='posted').length;$('#nAcc').textContent=s.accounts.length;
+  const l=$('#log'),bottom=l.scrollTop+l.clientHeight>=l.scrollHeight-10;l.textContent=s.log.join('\n')||'还没有运行记录';if(bottom)l.scrollTop=l.scrollHeight;
+  renderAlerts();
+  $('#kTodo').textContent=s.queue.filter(i=>i.status!=='posted').length;
+  $('#kToday').textContent=s.accounts.reduce((n,a)=>n+postedToday(a.name),0);
+  const views=s.queue.reduce((n,i)=>n+((i.stats&&i.stats.views)||0),0);$('#kViews').textContent=views>=1e4?(views/1e4).toFixed(1)+'万':views;
+  $('#kSched').textContent=$('#stSched').textContent;
+  if(prevQ!==JSON.stringify(s.queue)||wasBusy!==busy()){renderQueue();renderAccs();renderHome()}
+  if(wasBusy&&!busy()&&(page==='home'||page==='set'))loadOverview();
+  if(prevA!==JSON.stringify([s.accounts,s.accounts_state,s.templates,s.envs])||wasBusy!==busy()){renderAccs();renderTpls();fillAccSelects();if(page==='stats')loadStats()}
+}
+function fillAccSelects(){
+  const qa=$('#qAcc').value;$('#qAcc').innerHTML='<option value="">全部账号</option>'+S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');$('#qAcc').value=qa;
+  const aa=$('#addAcc').value;$('#addAcc').innerHTML=S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');if(aa)$('#addAcc').value=aa}
+
+function qFiltered(){const acc=$('#qAcc').value,st=$('#qStatus').value,kw=$('#qSearch').value.trim().toLowerCase();
+  return S.queue.map((it,i)=>({...it,_n:i+1})).filter(it=>(!acc||it.account===acc)&&(st===''||(st==='todo'?it.status!=='posted':it.status===st))&&(!kw||(it.file+it.caption).toLowerCase().includes(kw)))}
+function postInfo(it){
+  if(it.status!=='posted')return '';
+  const s=it.stats,out=[];
+  if(it.scheduled_for&&!s)out.push(`<div class="sub" style="margin-top:4px;color:#d97706">定时 ${esc(it.scheduled_for)}（美国时间）公开</div>`);
+  if(s){const bad=s.state!=='公开'&&!s.state.startsWith('定时');out.push(`<div class="sub" style="margin-top:4px;${bad?'color:var(--bad)':''}">${esc(s.state)} · ▶ ${s.views} · ♥ ${s.likes} · 💬 ${s.comments}</div>`)}
+  if(it.pinned_comment&&(s||it.comment_done)){out.push(`<div class="sub">${it.comment_done?(it.comment_pinned?'置顶评论已发':'评论已发，<b style="color:#d97706">待手机置顶</b>'):(it.comment_error?'<span style="color:var(--bad)">评论没发成</span>':'评论等审核通过后发')}</div>`)}
+  if(it.url)out.push(`<a class="link" href="${esc(it.url)}" target="_blank" rel="noopener">打开作品</a>`);
+  if(s)out.push(`<div class="sub">${fmt(s.at)} 更新</div>`);
+  return out.join('')}
+function renderQueue(){
+  const list=qFiltered();qSel.forEach(id=>{if(!S.queue.some(i=>i.id===id))qSel.delete(id)});
+  $('#qBody').innerHTML=list.length?list.map(it=>`<tr data-id="${it.id}">
+    <td class="ck"><input type="checkbox" data-ck ${qSel.has(it.id)?'checked':''}></td>
+    <td class="sub">${it._n}</td>
+    <td><div class="vcell"><img class="thumb" loading="lazy" src="/thumb?f=${encodeURIComponent(it.file)}" data-play="${esc(it.file)}"><div><div class="vname">${esc(it.file.replace(/^TK爆款_小猪_/,'').replace(/\.mp4$/,''))}</div><div class="sub">${esc(it.file)}</div></div></div></td>
+    <td><span class="chip">${esc(it.account)}</span></td>
+    <td><div class="cap ${it.caption?'':'nocap'}">${it.caption?esc(it.caption):'还没写文案'}</div>${it.last_error&&it.status!=='posted'?`<div class="errline">⚠ ${esc(it.last_error)}</div>`:''}</td>
+    <td><span class="tag s-${it.status}">${STATUS[it.status]||it.status}</span>${postInfo(it)}</td>
+    <td class="sub">${fmt(it.posted_at)||'—'}</td>
+    <td class="op"><button class="link" data-a="edit">编辑</button><button class="link" data-a="dry" ${busy()?'disabled':''}>演练</button><button class="link" data-a="live" ${busy()||it.status==='posted'?'disabled':''}>发布</button>${it.last_shot?'<button class="link" data-a="shot">截图</button>':''}
+      <button class="link" data-a="up" title="上移">↑</button><button class="link" data-a="down" title="下移">↓</button></td></tr>`).join('')
+    :`<tr><td colspan="8"><div class="empty">队列里没有视频<br><button class="btn pri" data-goto="lib">去成片库添加</button></div></td></tr>`;
+  const todo=S.queue.filter(i=>i.status!=='posted').length;
+  $('#qFoot').textContent=`共 ${S.queue.length} 条 · 未发布 ${todo} 条 · 已发布 ${S.queue.length-todo} 条`+(qSel.size?` · 已选 ${qSel.size} 条`:'');
+  $('#qAll').checked=list.length&&list.every(i=>qSel.has(i.id));
+  $('#qDry').disabled=$('#qLive').disabled=!qSel.size||busy();$('#qDel').disabled=!qSel.size;$('#runAllDry').disabled=$('#runAllLive').disabled=busy();
+}
+['qAcc','qStatus'].forEach(id=>$('#'+id).onchange=renderQueue);$('#qSearch').oninput=renderQueue;
+$('#qAll').onchange=e=>{qFiltered().forEach(i=>e.target.checked?qSel.add(i.id):qSel.delete(i.id));renderQueue()};
+$('#qBody').addEventListener('click',async e=>{
+  const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=tr.dataset.id,it=S.queue.find(i=>i.id===id);
+  if(e.target.dataset.ck!==undefined){e.target.checked?qSel.add(id):qSel.delete(id);return renderQueue()}
+  if(e.target.dataset.play)return view('v',e.target.dataset.play);
+  const a=e.target.dataset.a;if(!a)return;
+  if(a==='edit')return editItem(it);
+  if(a==='shot')return view('s',it.last_shot);
+  if(a==='up'||a==='down'){await post('/api/queue/move',{id,dir:a},1);return refresh()}
+  if(a==='dry'||a==='live')return runItems([it],a==='live');
+});
+async function runItems(items,live){
+  const noCap=items.filter(i=>!i.caption.trim());if(noCap.length)return toast(`有 ${noCap.length} 条还没写文案`,1);
+  if(live&&!confirm(`确定现在正式发布到 TikTok？\n\n${items.map(i=>`· ${i.file}  →  ${i.account}`).join('\n')}`))return;
+  await post('/api/run',{item:items.map(i=>i.id).join(','),live});qSel.clear();refresh();go('log')}
+$('#qDry').onclick=()=>runItems(S.queue.filter(i=>qSel.has(i.id)),false);
+$('#qLive').onclick=()=>runItems(S.queue.filter(i=>qSel.has(i.id)&&i.status!=='posted'),true);
+$('#qDel').onclick=async()=>{if(!confirm(`从队列移出选中的 ${qSel.size} 条？（视频文件不会删除）`))return;for(const id of qSel)await post('/api/queue/delete',{id},1);qSel.clear();toast('已移出');refresh()};
+$('#runAllDry').onclick=async()=>{await post('/api/run',{live:false});refresh();go('log')};
+$('#runAllLive').onclick=async()=>{const lines=S.accounts.filter(a=>a.enabled).map(a=>`· ${a.name}：每天 ${a.daily_limit} 条，今天已发 ${postedToday(a.name)} 条`).join('\n');
+  if(!confirm(`按每日上限正式发布队列里的下一条？\n\n${lines||'（没有启用的账号）'}`))return;await post('/api/run',{live:true});refresh();go('log')};
+$('#stopBtn').onclick=async()=>{if(confirm('停止正在运行的任务？'))await post('/api/stop');refresh()};
+$('#quitBtn').onclick=async()=>{if(confirm('退出面板？每日定时发布不受影响。')){await post('/api/quit');document.body.innerHTML='<p style="padding:40px;color:#646a73">面板已退出，可以关掉这个窗口。</p>'}};
+
+function editItem(it){
+  openDrawer('编辑发布内容',`
+    <div class="prev"><img src="/thumb?f=${encodeURIComponent(it.file)}" title="点击预览"><div><div class="vname">${esc(it.file)}</div><div style="margin:6px 0"><span class="tag s-${it.status}">${STATUS[it.status]}</span></div><div class="sub">${it.posted_at?'发布于 '+fmt(it.posted_at):'加入于 '+esc(it.added||'')}</div></div></div>
+    ${it.last_error&&it.status!=='posted'?`<div class="alert err">上次失败：${esc(it.last_error)}</div>`:''}
+    <div class="fi"><label>发布账号</label><select class="f" id="eAcc" style="width:100%">${S.accounts.map(a=>`<option ${a.name===it.account?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+    <div class="fi"><label>文案 <span class="req">*</span></label><textarea class="f" id="eCap" rows="5" placeholder="英文一句 + 结尾问题 + 4~5 个标签">${esc(it.caption)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="eTpl">随机套模板</button><select class="f" id="eTplSel" style="height:28px;flex:1;min-width:0"><option value="">或选择模板…</option>${S.templates.map((t,i)=>`<option value="${i}">${esc(t.split('\n')[0])}</option>`).join('')}</select></div>
+      <div class="help" id="eCnt"></div></div>
+    <div class="fi"><label>置顶评论</label><input class="f" id="ePin" style="width:100%" value="${esc(it.pinned_comment)}" placeholder="例如：Part 4? 👇🐷"><div class="help">审核通过、作品公开后，「检查登录」时会自动发这条评论；网页版不能置顶，置顶要在手机 App 里长按评论</div></div>
+    <div class="fi"><label>状态</label><div class="row"><button class="btn sm" id="eMark">${it.status==='posted'?'改回待发':'标记为已发布'}</button><button class="btn sm danger" id="eDel">移出队列</button></div></div>`,
+    `<button class="btn" id="eCancel">取消</button><button class="btn pri" id="eSave">保存</button>`);
+  const cnt=()=>{const c=$('#eCap').value;$('#eCnt').textContent=`${c.length} 字符 · ${(c.match(/#\w+/g)||[]).length} 个标签`};cnt();$('#eCap').oninput=cnt;
+  $('#dBody .prev img').onclick=()=>view('v',it.file);
+  $('#eTpl').onclick=()=>{if(!S.templates.length)return toast('还没有模板',1);$('#eCap').value=S.templates[Math.floor(Math.random()*S.templates.length)];cnt()};
+  $('#eTplSel').onchange=e=>{if(e.target.value!==''){$('#eCap').value=S.templates[+e.target.value];cnt()}};
+  $('#eCancel').onclick=closeDrawer;
+  $('#eSave').onclick=async()=>{await post('/api/queue/update',{id:it.id,caption:$('#eCap').value.trim(),pinned_comment:$('#ePin').value,account:$('#eAcc').value});closeDrawer();refresh()};
+  $('#eMark').onclick=async()=>{await post('/api/queue/update',{id:it.id,status:it.status==='posted'?'pending':'posted'});closeDrawer();refresh()};
+  $('#eDel').onclick=async()=>{if(!confirm('从队列移出这一条？（视频文件不会删除）'))return;await post('/api/queue/delete',{id:it.id});closeDrawer();refresh()};
+}
+
+async function loadVideos(){V=await get('/api/videos');$('#nLib').textContent=V.length;renderVideos()}
+function renderVideos(){
+  const hide=$('#hideQueued').checked,kw=$('#vSearch').value.trim().toLowerCase();
+  const list=V.filter(v=>(!hide||!v.queued)&&(!kw||v.file.toLowerCase().includes(kw)));
+  $('#vGrid').innerHTML=list.map(v=>`<div class="v ${vSel.has(v.file)?'sel':''}" data-f="${esc(v.file)}">
+    <span class="cb">${vSel.has(v.file)?'✓':''}</span>${v.status?`<span class="badge tag s-${v.status}">${STATUS[v.status]}</span>`:''}
+    <img loading="lazy" src="/thumb?f=${encodeURIComponent(v.file)}"><span class="play" data-play title="预览">▶</span>
+    <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.mp4$/,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
+  $('#vFoot').textContent=`共 ${V.length} 条 · 未进队列 ${V.filter(v=>!v.queued).length} 条`+(vSel.size?` · 已选 ${vSel.size} 条`:'');
+  $('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
+}
+$('#hideQueued').onchange=renderVideos;$('#vSearch').oninput=renderVideos;
+$('#vGrid').onclick=e=>{const v=e.target.closest('.v');if(!v)return;if(e.target.dataset.sheet!==undefined){$('#viewer').innerHTML=`<img src="/sheet?f=${encodeURIComponent(v.dataset.f)}" style="max-width:96vw">`;$('#viewer').classList.add('on');return}if(e.target.dataset.play!==undefined)return view('v',v.dataset.f);const f=v.dataset.f;vSel.has(f)?vSel.delete(f):vSel.add(f);renderVideos()};
+$('#selNone').onclick=()=>{vSel.clear();renderVideos()};
+$('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
+
+function runway(a){const left=S.queue.filter(i=>i.account===a.name&&(i.status==='pending'||i.status==='dry-ok')).length,
+  days=Math.floor(left/Math.max(a.daily_limit||1,1)),warn=a.enabled&&days<3;
+  return `<span style="${warn?'color:#d97706;font-weight:500':''}">${left} 条 · 约 ${days} 天</span>${warn?'<div class="sub" style="color:#d97706">快没视频了</div>':''}`}
+function renderAlerts(){const a=(S.alerts||[]).slice().reverse(),box=$('#alerts');
+  if(!a.length){box.style.display='none';return}
+  box.style.display='';box.innerHTML=a.slice(0,5).map(x=>`<div class="alert ${x.level==='warn'?'':'err'}" style="display:flex;gap:10px;align-items:center;margin-bottom:6px;${x.level==='warn'?'background:#fff7e6;color:#ad6800;border-color:#ffd591':''}">
+    <span style="flex:1">${x.level==='warn'?'⚠':'✖'} <b>${esc(x.account)}</b>：${esc(x.msg)} <span class="sub">${fmt(x.at)}</span></span>
+    <button class="link" data-al="${x.id}">知道了</button></div>`).join('')+(a.length>1?`<div style="text-align:right"><button class="link" data-al="*">全部清除（${a.length}）</button></div>`:'')}
+$('#alerts').addEventListener('click',async e=>{const id=e.target.dataset.al;if(!id)return;await post('/api/alerts/clear',{ids:id==='*'?[]:S.alerts.filter(x=>x.id!==id).map(x=>x.id)},1);refresh()});
+// ---------------- 素材库 ----------------
+let M=[],mSel=new Set(),mShow=60,mF={mark:''};
+const MK={good:'⭐ 候选',used:'✔ 已用',bad:'✖ 不要'};
+const dstr=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}-${String(d.getDate()).padStart(2,'0')}`};
+async function loadMats(){const r=await get('/api/materials');M=r.items||[];$('#nMat').textContent=M.length;
+  const cnt={};M.forEach(m=>cnt[m.author]=(cnt[m.author]||0)+1);const cur=$('#mAuthor').value;
+  $('#mAuthor').innerHTML='<option value="">全部博主</option>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([a,n])=>`<option value="${esc(a)}">${esc(a||'（未知）')}（${n}）</option>`).join('');$('#mAuthor').value=cur;
+  renderMats()}
+function matList(){const au=$('#mAuthor').value,res=$('#mRes').value,days=+$('#mDate').value,kw=$('#mSearch').value.trim().toLowerCase();
+  const since=days?new Date(new Date().setHours(0,0,0,0)).getTime()/1000-(days-1)*86400:0;
+  return M.filter(m=>(!au||m.author===au)&&(!res||(res==='hd'?Math.min(m.w,m.h)>=1080:Math.min(m.w,m.h)<1080))&&(!since||m.t>=since)
+    &&(mF.mark===''||(mF.mark==='none'?!m.mark:m.mark===mF.mark))&&(!kw||(m.author+' '+m.code).toLowerCase().includes(kw))).sort((a,b)=>$('#mSort').value==='score'?(b.score??-1)-(a.score??-1):b.t-a.t)}
+function renderMats(){
+  const today=new Date(new Date().setHours(0,0,0,0)).getTime()/1000,hd=M.filter(m=>Math.min(m.w,m.h)>=1080);
+  const K=[['📦','全部素材',M.length,'#fff0f5'],['🎞','1080P 及以上',hd.length,'#e7f8ee'],['🆕','今天新下载',M.filter(m=>m.t>=today).length,'#eef1ff'],
+    ['⭐','候选',M.filter(m=>m.mark==='good').length,'#fff6e5'],['✔','已用过',M.filter(m=>m.mark==='used').length,'#eef1ff'],['🙋','博主',new Set(M.map(m=>m.author)).size,'#f3f0ff']];
+  $('#mKpis').innerHTML=K.map(k=>`<div class="kpi"><div class="ic" style="background:${k[3]}">${k[0]}</div><div><div class="v1">${k[2]}</div><div class="l1">${k[1]}</div></div></div>`).join('');
+  const L=matList(),show=L.slice(0,mShow);
+  $('#mGrid').innerHTML=show.map(m=>{const s=Math.min(m.w,m.h),sel=mSel.has(m.code);
+    return `<div class="v ${sel?'sel':''} ${m.mark==='bad'||m.mark==='used'?'dim':''}" data-c="${esc(m.code)}" data-f="${esc(m.file)}">
+    <span class="cb">${sel?'✓':''}</span>${s?`<span class="res ${s>=1080?'hd':''}">${s>=1440?'2K':s>=1080?'1080P':s+'P'}</span>`:''}
+    <img loading="lazy" src="/mthumb?f=${encodeURIComponent(m.file)}">
+    ${m.mark?`<span class="mk ${m.mark}" title="${esc(m.used_in)}">${MK[m.mark]}</span>`:''}${m.score!=null?`<span class="score" title="画面评分（清晰度+分辨率+外观）· 外观 ${m.look??''}">${m.score}</span>`:''}
+    <a class="ig" href="https://www.instagram.com/p/${encodeURIComponent(m.code)}/" target="_blank" title="打开 Instagram 原帖" data-ig>IG</a>
+    <span class="play" data-play title="预览" style="bottom:72px;right:42px">▶</span>
+    <div class="n"><div class="au" title="${esc(m.author)}">@${esc(m.author||'?')}</div><span class="sub">${esc(m.code)}</span><br><span class="sub">${dstr(m.t)} · ${(m.size/1048576).toFixed(1)}MB${m.used_in?' · '+esc(m.used_in):''}</span></div></div>`}).join('')
+    ||'<div class="empty" style="grid-column:1/-1">没有符合条件的素材</div>';
+  $('#mFoot').textContent=`筛出 ${L.length} 条，显示 ${show.length} 条`;$('#mMore').style.display=L.length>mShow?'':'none';
+  $('#mSelBar').classList.toggle('on',mSel.size>0);$('#mSelN').textContent=`已选 ${mSel.size} 条`}
+$('#mAnalyze').onclick=()=>task(['analyze'],'分析新素材');
+['#mAuthor','#mRes','#mDate','#mSort'].forEach(s=>$(s).onchange=()=>{mShow=60;renderMats()});
+$('#mSearch').oninput=()=>{mShow=60;renderMats()};
+$('#mMore').onclick=()=>{mShow+=60;renderMats()};
+$('#mMark').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;mF.mark=a.dataset.m;$$('#mMark a').forEach(x=>x.classList.toggle('on',x===a));mShow=60;renderMats()});
+$('#mGrid').onclick=e=>{const v=e.target.closest('.v');if(!v||e.target.dataset.ig!==undefined)return;
+  if(e.target.dataset.play!==undefined){$('#viewer').innerHTML=`<video src="/mvideo?f=${encodeURIComponent(v.dataset.f)}" controls autoplay></video>`;$('#viewer').classList.add('on');return}
+  const c=v.dataset.c;mSel.has(c)?mSel.delete(c):mSel.add(c);renderMats()};
+$('#mSelNone').onclick=()=>{mSel.clear();renderMats()};
+$('#mSelBar').addEventListener('click',async e=>{const b=e.target.closest('[data-mk]');if(!b)return;const mark=b.dataset.mk,body={codes:[...mSel],mark};
+  if(mark==='used'){const u=prompt('用在哪条成片？（可不填）','');if(u===null)return;body.used_in=u}
+  await post('/api/materials/mark',body,1);toast(mark?`已标为「${MK[mark]}」：${mSel.size} 条`:`已清除 ${mSel.size} 条的标记`);mSel.clear();loadMats()});
+
+// ---------------- 数据统计 ----------------
+let ST={acc:'',metric:'views',sort:'created',desc:true,hist:{}};
+const num=n=>n==null?'—':n>=1e4?(n/1e4).toFixed(n>=1e5?0:1)+'万':String(n);
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+async function loadStats(){ST.hist=(await get('/api/stats')).history||{};renderStats()}
+function stAccounts(){return S.accounts.filter(a=>S.accounts_state[a.name]&&S.accounts_state[a.name].posts)}
+function renderStats(){
+  const accs=stAccounts();
+  if(!accs.find(a=>a.name===ST.acc))ST.acc=(accs[0]||S.accounts[0]||{}).name||'';
+  $('#stAcc').innerHTML=(accs.length?accs:S.accounts).map(a=>`<a data-a="${esc(a.name)}" class="${a.name===ST.acc?'on':''}">${esc(a.name)}</a>`).join('');
+  const st=S.accounts_state[ST.acc]||{},P=st.posts||[],pf=st.profile||{};
+  $('#stSynced').textContent=st.handle?`@${st.handle} · ${st.synced_at?fmt(st.synced_at)+' 同步':''}`:'';
+  if(!P.length){$('#stKpis').innerHTML='';$('#stChart').innerHTML=$('#stTop').innerHTML='';$('#stHead').innerHTML='';
+    $('#stBody').innerHTML=`<tr><td><div class="empty-st">还没有数据，点右上角「同步最新数据」</div></td></tr>`;$('#stCount').textContent='';return}
+  const sum=k=>P.reduce((n,p)=>n+(p[k]||0),0),V=sum('views'),L=sum('likes'),C=sum('comments'),Sh=sum('shares'),Sv=sum('saves');
+  const H=ST.hist[ST.acc]||{},days=Object.keys(H).sort(),prev=days.length>1?H[days[days.length-2]]:null;
+  const delta=(k,cur)=>{if(!prev||prev[k]==null||cur==null)return'';const d=cur-prev[k];return `<span class="d ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${num(Math.abs(d))} 较上次</span>`};
+  const K=[['👥','粉丝',num(pf.followers),delta('followers',pf.followers)],['▶','总播放',num(V),delta('views',V)],['♥','总点赞',num(L),delta('likes',L)],
+    ['📈','平均播放',num(Math.round(V/P.length)),`<span class="sub">${P.length} 条作品</span>`],
+    ['💬','互动率',pct(L+C+Sh,V),'<span class="sub">(赞+评+分享)/播放</span>'],['↗','分享率',pct(Sh,V),`<span class="sub">收藏 ${num(Sv)}</span>`]];
+  $('#stKpis').innerHTML=K.map(k=>`<div class="kpi"><div class="l1">${k[0]} ${k[1]}</div><div class="v1">${k[2]}</div>${k[3]}</div>`).join('');
+  drawChart(days.map(d=>[d,H[d][ST.metric]]).filter(x=>x[1]!=null));
+  const top=[...P].sort((a,b)=>b.views-a.views).slice(0,5),mx=Math.max(1,...top.map(p=>p.views));
+  $('#stTop').innerHTML=top.map((p,i)=>`<div class="r"><span class="rk">${i+1}</span><img class="cover" src="${esc(p.cover)}" onerror="this.style.visibility='hidden'">
+    <div class="t"><div>${esc(p.desc||'（无文案）')}</div><div class="bar" style="width:${Math.max(4,p.views/mx*100)}%"></div></div><b class="num">${num(p.views)}</b></div>`).join('');
+  const cols=[['','',0],['desc','作品',0],['created','发布时间',1],['state','状态',0],['views','播放',1],['likes','点赞',1],['comments','评论',1],['shares','分享',1],['saves','收藏',1],['lr','点赞率',1],['sr','分享率',1]];
+  $('#stHead').innerHTML=cols.map(c=>`<th class="${c[2]?'sort':''} ${ST.sort===c[0]?'on':''}" data-s="${c[2]?c[0]:''}">${c[1]}${ST.sort===c[0]?(ST.desc?' ↓':' ↑'):''}</th>`).join('');
+  const val=(p,k)=>k==='lr'?(p.views?p.likes/p.views:0):k==='sr'?(p.views?p.shares/p.views:0):p[k];
+  const rows=[...P].sort((a,b)=>{const x=val(a,ST.sort),y=val(b,ST.sort);return (x>y?1:x<y?-1:0)*(ST.desc?-1:1)});
+  const avg=V/P.length;
+  $('#stBody').innerHTML=rows.map(p=>`<tr><td style="width:60px"><img class="cover" src="${esc(p.cover)}" onerror="this.style.visibility='hidden'"></td>
+    <td><div class="cap" style="max-width:360px">${esc(p.desc||'（无文案）')}</div><a class="link" href="https://www.tiktok.com/@${esc(st.handle)}/video/${esc(p.id)}" target="_blank">打开作品</a> <span class="sub">${p.dur}s</span></td>
+    <td class="sub">${p.created?fmt(new Date(p.created*1000).toISOString()):''}</td>
+    <td><span class="tag ${p.state==='公开'?'s-posted':p.state==='审核中'?'s-dry-ok':'s-failed'}">${esc(p.state)}</span></td>
+    <td class="num" style="${p.views>avg*1.5?'color:var(--pri)':''}">${num(p.views)}${p.views>avg*1.5?' 🔥':''}</td><td class="num">${num(p.likes)}</td><td class="num">${num(p.comments)}</td>
+    <td class="num">${num(p.shares)}</td><td class="num">${num(p.saves)}</td><td>${pct(p.likes,p.views)}</td><td>${pct(p.shares,p.views)}</td></tr>`).join('');
+  $('#stCount').textContent=` · 共 ${P.length} 条`;
+}
+function drawChart(pts){const box=$('#stChart');
+  if(pts.length<2){box.innerHTML=`<div class="empty-st" style="padding-top:80px">${pts.length?`目前只有 ${pts[0][0]} 一天的数据（${num(pts[0][1])}）。<br>`:''}每天同步一次，第二天起就能看到趋势线</div>`;return}
+  const W=box.clientWidth-40||600,Hh=220,pl=44,pb=26,mx=Math.max(...pts.map(p=>p[1])),mn=Math.min(...pts.map(p=>p[1])),lo=Math.max(0,mn-(mx-mn)*.15),hi=mx+(mx-mn)*.1||mx+1;
+  const x=i=>pl+i*(W-pl-10)/(pts.length-1),y=v=>(Hh-pb)-(v-lo)/(hi-lo)*(Hh-pb-10);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  const grid=[0,.5,1].map(t=>{const v=lo+(hi-lo)*t;return `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eceef3"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#98a0ae">${num(Math.round(v))}</text>`}).join('');
+  const step=Math.ceil(pts.length/8);
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2d6f" stop-opacity=".22"/><stop offset="1" stop-color="#ff2d6f" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${line}L${x(pts.length-1)},${Hh-pb}L${x(0)},${Hh-pb}Z" fill="url(#g1)"/><path d="${line}" fill="none" stroke="#ff2d6f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="3.5" fill="#fff" stroke="#ff2d6f" stroke-width="2"><title>${p[0]}：${p[1]}</title></circle>${i%step===0||i===pts.length-1?`<text x="${x(i)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="#98a0ae">${p[0].slice(5)}</text>`:''}`).join('')}</svg>`}
+$('#stAcc').addEventListener('click',e=>{const a=e.target.closest('a');if(a){ST.acc=a.dataset.a;renderStats()}});
+$('#stMetric').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;ST.metric=a.dataset.m;$$('#stMetric a').forEach(x=>x.classList.toggle('on',x===a));renderStats()});
+$('#stHead').addEventListener('click',e=>{const s=e.target.closest('th')?.dataset.s;if(!s)return;ST.desc=ST.sort===s?!ST.desc:true;ST.sort=s;renderStats()});
+$('#stSync').onclick=async()=>{const a=S.accounts.find(x=>x.name===ST.acc);if(!a)return toast('先选账号',1);await post('/api/check',{name:a.name});toast('开始同步，完成后这页会自动更新');refresh()};
+function pxShow(p){if(!p)return '';const m=String(p).match(/^(\w+):\/\/(?:[^@]*@)?([^/]+)/);if(m)return m[1]+'://'+m[2];const s=String(p).split(':');return s[0]+':'+(s[1]||'')}
+function renderAccs(){
+  $('#accBody').innerHTML=S.accounts.length?S.accounts.map((a,i)=>{const st=S.accounts_state[a.name],b=a.backend||'local';
+    const login=st?(st.ok?`<span class="tag s-posted">已登录</span>`:`<span class="tag s-failed">未登录</span>`)+`<div class="sub">${fmt(st.at)} 检查</div>`:'<span class="tag s-none">未检查</span>';
+    const env=S.envs.find(e=>e.name===a.profile);
+    const bind=b==='hubstudio'?`<span class="chip">Hubstudio</span> ${esc(a.containerCode||'未填')}`:b==='tkfarm'?`<span class="chip">tk-farm</span> ${a.profile?esc(a.profile)+(env?'':' <span class="sub" style="color:var(--bad)">（没找到）</span>'):'<span style="color:var(--bad)">未绑定</span>'}`:'<span class="chip">内置浏览器</span>';
+    const px=b==='local'?(a.proxy?esc(pxShow(a.proxy)):'<span class="sub">直连</span>'):b==='tkfarm'&&env?`<span class="sub">${esc(env.country)} · 在 tk-farm 里</span>`:'<span class="sub">—</span>';
+    return `<tr data-i="${i}"><td class="sub">${i+1}</td><td><b style="font-weight:500">${esc(a.name)}</b>${st&&st.handle?`<div class="sub">TikTok：@${esc(st.handle)}</div>`:''}</td><td>${bind}</td>
+      <td>${px}</td>
+      <td>${a.daily_limit} 条/天</td><td>${postedToday(a.name)}</td><td>${runway(a)}</td><td>${login}</td>
+      <td><label class="sw"><input type="checkbox" data-en ${a.enabled?'checked':''}><span></span></label></td>
+      <td class="op">${b==='local'?'<button class="link" data-a="open" title="打开这个账号的浏览器窗口，自己登录 TikTok">打开窗口登录</button>':''}<button class="link" data-a="check" ${busy()?'disabled':''} title="检查登录，并同步账号名、作品数据，补发置顶评论">检查/同步</button>${st&&st.shot?'<button class="link" data-a="shot">截图</button>':''}<button class="link" data-a="edit">编辑</button><button class="link red" data-a="del">删除</button></td></tr>`}).join('')
+    :`<tr><td colspan="10"><div class="empty">还没有账号<br><button class="btn pri" onclick="editAcc(-1)">＋ 新建账号</button></div></td></tr>`;
+}
+async function saveAccs(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);if(msg)toast(msg);await refresh();renderAccs();renderTpls();fillAccSelects();renderQueue()}
+$('#accBody').addEventListener('change',e=>{if(e.target.dataset.en===undefined)return;const a=S.accounts[+e.target.closest('tr').dataset.i];a.enabled=e.target.checked;saveAccs(a.enabled?`已启用 ${a.name}`:`已停用 ${a.name}`)});
+$('#accBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i,a=S.accounts[i];
+  const act=e.target.dataset.a;
+  if(act==='edit')return editAcc(i);
+  if(act==='shot')return view('s',S.accounts_state[a.name].shot);
+  if(act==='del'){if(!confirm(`删除账号 ${a.name}？队列里它的视频不会删除。`))return;S.accounts.splice(i,1);return saveAccs('已删除')}
+  if(act==='open'){await post('/api/task',{args:['login',a.name],desc:`打开 ${a.name} 的窗口`});toast('窗口打开后自己登录 TikTok，登录好直接关掉窗口');return}
+  if(act==='check'){if(a.backend==='tkfarm'&&!a.profile)return toast('先编辑账号，绑定一个 tk-farm 环境',1);await post('/api/check',{name:a.name});refresh();go('log')}
+});
+$('#accNew').onclick=()=>editAcc(-1);
+function editAcc(i){const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',profile:'',daily_limit:1,enabled:true};const b=a.backend||'local';
+  const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
+  openDrawer(i>=0?'编辑账号':'新建账号',`
+    <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
+    <div class="fi"><label>浏览器环境</label><select class="f" id="aBackend" style="width:100%">
+      <option value="local" ${b==='local'?'selected':''}>内置浏览器（推荐，不用装别的软件）</option>
+      <option value="tkfarm" ${b==='tkfarm'?'selected':''}>tk-farm（自建环境管理器）</option>
+      <option value="hubstudio" ${b==='hubstudio'?'selected':''}>Hubstudio（需付费 API）</option></select></div>
+    <div class="fi" id="aLocal"><label>代理（可选）</label><input class="f" id="aProxy" style="width:100%" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
+      <div class="help">一个号配一条独立线路，国家和账号地区一致；不填就用本机网络。保存后在列表里点「打开窗口登录」，在弹出的窗口里自己登录 TikTok，登录好关掉窗口即可。</div></div>
+    <div class="fi" id="aTk"><label>tk-farm 环境</label><select class="f" id="aProfile" style="width:100%"><option value="">请选择</option>${envOpts}</select>
+      <div class="help">${S.envs.length?'环境的代理和登录都在 tk-farm 面板里管理。':'没读到 tk-farm 的环境：在「设置」里填 tk-farm 文件夹位置。'}</div></div>
+    <div class="fi" id="aHub"><label>Hubstudio 环境ID</label><input class="f" id="aCode" style="width:100%" value="${esc(a.containerCode||'')}"></div>
+    <div class="fi"><label>每日上限</label><input class="f" id="aLimit" type="number" min="0" max="10" value="${a.daily_limit}" style="width:120px"> <span class="sub">条/天（建议 1 条）</span></div>
+    <div class="fi"><label>启用</label><label class="sw"><input type="checkbox" id="aEn" ${a.enabled?'checked':''}><span></span></label><div class="help">停用后自动发布、自动分配成片都会跳过这个账号</div></div>`,
+    `<button class="btn" id="aCancel">取消</button><button class="btn pri" id="aSave">保存</button>`);
+  const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
+  $('#aCancel').onclick=closeDrawer;
+  $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aProxy').value.trim(),profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
+    if(!n.name)return toast('请填账号名',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
+    if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
+}
+
+function renderTpls(){$('#tplBody').innerHTML=S.templates.length?S.templates.map((t,i)=>`<tr data-i="${i}"><td class="sub">${i+1}</td><td><div class="cap" style="max-width:none">${esc(t)}</div></td><td class="op"><button class="link" data-a="edit">编辑</button><button class="link" data-a="copy">复制</button><button class="link red" data-a="del">删除</button></td></tr>`).join(''):`<tr><td colspan="3"><div class="empty">还没有自己的模板，自动进队列时用题材预设自带的文案</div></td></tr>`}
+async function saveTpls(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);toast(msg);await refresh();renderTpls()}
+$('#tplBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i,a=e.target.dataset.a;
+  if(a==='edit')editTpl(i);if(a==='copy'){await navigator.clipboard.writeText(S.templates[i]);toast('已复制')}
+  if(a==='del'&&confirm('删除这个模板？')){S.templates.splice(i,1);saveTpls('已删除')}});
+$('#tplNew').onclick=()=>editTpl(-1);
+function editTpl(i){openDrawer(i>=0?'编辑模板':'新建模板',`<div class="fi"><label>模板内容</label><textarea class="f" id="tTxt" rows="6" placeholder="英文一句 + 结尾问题&#10;#minipig #piglet ...">${i>=0?esc(S.templates[i]):''}</textarea><div class="help">格式：英文一句 + 结尾问题引导评论，换行后 4~5 个标签。可以写 {n} 表示「第几条」。模板为空时用题材预设自带的文案。</div></div>`,
+  `<button class="btn" id="tCancel">取消</button><button class="btn pri" id="tSave">保存</button>`);
+  $('#tCancel').onclick=closeDrawer;$('#tSave').onclick=()=>{const v=$('#tTxt').value.trim();if(!v)return toast('内容不能为空',1);if(i>=0)S.templates[i]=v;else S.templates.push(v);closeDrawer();saveTpls('模板已保存')}}
+
+async function loadSched(){sched=await get('/api/schedule/get');const on=!!sched.time;$('#schOn').checked=on;if(on)$('#schTime').value=sched.time;
+  $('#schNext').textContent=on?(sched.next||'—'):'未开启';$('#schLast').textContent=sched.last&&!/1999/.test(String(sched.last))?sched.last:'还没跑过';
+  $('#stSched').textContent=on?'每天 '+sched.time:'未开启';$('#kSched').textContent=$('#stSched').textContent;
+  const tt=sched.tiktok||{};$('#ttsOn').checked=!!tt.enabled;$('#ttsTime').value=tt.time||'19:00'}
+$('#ttsSave').onclick=async()=>{await post('/api/tiktok_schedule/set',{enabled:$('#ttsOn').checked,time:$('#ttsTime').value});loadSched()};
+$('#schSave').onclick=async()=>{if($('#schOn').checked&&!confirm(`开启后每天 ${$('#schTime').value} 自动跑流水线（是否正式发布看「设置」里的开关），确定？`))return;await post('/api/schedule/set',{enabled:$('#schOn').checked,time:$('#schTime').value});loadSched()};
+$('#logClear').onclick=async()=>{await post('/api/clearlog',{},1);refresh()};
+
+
+// ---------------- 流水线 ----------------
+async function task(args,desc){await post('/api/task',{args,desc});refresh();go('log')}
+async function loadOverview(){OV=await get('/api/overview');renderHome();renderSettings()}
+function renderHome(){if(!OV)return;const s=OV.settings;
+  $('#hPreset').textContent=`题材：${s.preset_title||s.preset}`;
+  const K=[['🔗','今天新链接',OV.links_today,'k1'],['📦','素材（已分析）',`${OV.materials}（${OV.analyzed}）`,'k3'],['✅','可用来剪的素材',OV.usable,'k2'],['🎬','成片',OV.videos,'k4']];
+  $('#hKpis').innerHTML=K.map(k=>`<div class="kpi ${k[3]}"><div class="ic">${k[0]}</div><div><div class="v1">${k[2]}</div><div class="l1">${k[1]}</div></div></div>`).join('');
+  const n=(s.edit||{}).videos_per_run||2,dis=busy()?'disabled':'';
+  const ST=[
+    ['搜集素材',`<span class="big">${OV.links_today}</span> <span class="sub">今天的链接</span>`,`在 Instagram 找原创爆款 reel（只读，不点赞不关注）。第一次先登录 Instagram。`,
+      `<button class="btn sm" data-t="login instagram">登录 Instagram</button><button class="btn sm pri" data-t="collect" ${dis}>开始搜集</button>`],
+    ['下载素材',`<span class="big">${OV.materials}</span> <span class="sub">个素材文件</span>`,`把链接文件里的视频下到素材库，下过的跳过。${OV.last_links?'最新：'+esc(OV.last_links):''}`,
+      `<button class="btn sm pri" data-t="download" ${dis}>开始下载</button><button class="btn sm" data-goto="mat">看素材库</button>`],
+    ['分析素材',`<span class="big">${OV.analyzed}</span> <span class="sub">/ ${OV.materials} 已分析</span>`,`算清晰度、动作大小、目标外观占比，用来自动挑镜头。`,
+      `<button class="btn sm pri" data-t="analyze" ${dis}>分析新素材</button>`],
+    ['自动剪辑',`<span class="big">${OV.usable}</span> <span class="sub">个素材可用</span>`,`按模板挑镜头、卡点、调色、配乐。配乐：${esc((s.edit||{}).music||s.music[0]||'还没有（放进 music 文件夹）')}`,
+      `<button class="btn sm pri" data-t="make -n ${n}" ${dis}>做 ${n} 条</button><button class="btn sm" data-goto="lib">看成片</button>`],
+    ['发布',`<span class="big">${S.queue.filter(i=>i.status!=='posted').length}</span> <span class="sub">条待发</span>`,`${(s.pipeline||{}).auto_publish_live?'<b style="color:var(--bad)">自动正式发布已开</b>':'流水线只演练，正式发布要你确认'}`,
+      `<button class="btn sm" data-goto="queue">去发布队列</button>`]];
+  $('#hFlow').innerHTML=ST.map((x,i)=>`<div class="st"><span class="no">${i+1}</span><b>${x[0]}</b><div>${x[1]}</div><div class="sub">${x[2]}</div><div class="btns">${x[3]}</div></div>`).join('');
+  $('#hReport').textContent=OV.report||'还没有搜集过';
+  $('#hDaily').disabled=busy();
+  const sc=OV.schedule||{};$('#stSched').textContent=sc.time&&sc.enabled?'每天 '+sc.time:'未开启';$('#kSched')&&($('#kSched').textContent=$('#stSched').textContent)}
+$('#hFlow').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(!t)return;const args=t.dataset.t.split(' ');task(args,t.textContent.trim())});
+$('#hDaily').onclick=()=>{const st=((OV&&OV.settings.pipeline)||{}).steps||[];if(confirm(`按设置跑一遍流水线：\n${st.join(' → ')}\n\n${((OV&&OV.settings.pipeline)||{}).auto_publish_live?'⚠ 最后会正式发布':'发布步骤只演练'}`))task(['daily'],'一键跑全流程')};
+
+// ---------------- 设置 ----------------
+const STEPN={collect:'搜集',download:'下载',analyze:'分析',make:'剪辑',queue:'进队列',publish:'发布'};
+function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{};
+  $('#setData').textContent='数据目录：'+s.data_dir;
+  const steps=p.steps||[];
+  $('#setForm').innerHTML=`
+    <div class="fi"><label>题材预设</label><div><select class="f" id="sPreset">${s.presets.map(x=>`<option ${x===s.preset?'selected':''}>${esc(x)}</option>`).join('')}</select>
+      <div class="help">${esc(s.preset_title)}。预设在 presets/ 文件夹：搜哪些博主/关键词、转载号黑名单、外观颜色、剪辑模板、文案。想改又不想被更新覆盖，就复制一份到 data/presets/ 再改。</div>
+      ${s.rules.length?`<div class="help">规则：${s.rules.map(esc).join('；')}</div>`:''}</div></div>
+    <div class="fi"><label>每天搜集</label><div><input class="f" id="sTarget" type="number" min="1" value="${c.daily_target||100}" style="width:110px"> 条　最多检查 <input class="f" id="sMax" type="number" min="10" value="${c.max_checks||400}" style="width:110px"> 条
+      <div class="help">遇到 Instagram 限流会自动停，宁少勿多。</div></div></div>
+    <div class="fi"><label>剪辑模板</label><div><select class="f" id="sTpl">${s.templates.map(x=>`<option ${x===e.template?'selected':''}>${esc(x)}</option>`).join('')}</select>
+      配乐 <select class="f" id="sMusic"><option value="">自动（music 文件夹第一个）</option>${s.music.map(x=>`<option ${x===e.music?'selected':''}>${esc(x)}</option>`).join('')}</select>
+      <div class="help">配乐文件放在：${esc(s.paths.music_dir)}</div></div></div>
+    <div class="fi"><label>素材来源</label><div><select class="f" id="sSrc"><option value="trusted" ${e.source!=='all'?'selected':''}>只用好博主 + 标了「候选」的（推荐）</option><option value="all" ${e.source==='all'?'selected':''}>所有素材（容易混进有人、有字幕的镜头）</option></select>
+      <div class="help">程序只看颜色、清晰度和动作，看不出画面里有没有人、字幕、张嘴。要扩大来源，先在素材库里把合格的标成「候选」，或让 AI 智能体帮你审。</div></div></div>
+    <div class="fi"><label>每次做几条</label><div><input class="f" id="sN" type="number" min="1" max="10" value="${e.videos_per_run||2}" style="width:110px">
+      　最低清晰度 <select class="f" id="sRes"><option value="1080" ${e.min_short_side!=720?'selected':''}>1080P</option><option value="720" ${e.min_short_side==720?'selected':''}>720P</option></select>
+      　外观分 ≥ <input class="f" id="sPink" type="number" step="0.01" min="0" max="1" value="${e.min_pink??0.1}" style="width:90px">
+      <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sSame" ${e.same_author!==false?'checked':''}>同一条只用同一博主的素材（场景统一）</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sReuse" ${e.allow_reuse?'checked':''}>允许重复用「已用」素材</label></div></div></div>
+    <div class="fi"><label>流水线步骤</label><div><div class="row">${Object.keys(STEPN).map(k=>`<label class="chip" style="gap:6px;cursor:pointer"><input type="checkbox" data-step="${k}" ${steps.includes(k)?'checked':''}>${STEPN[k]}</label>`).join('')}</div>
+      <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sAutoQ" ${p.auto_queue!==false?'checked':''}>成片自动进队列（按账号轮流分配、自动配文案）</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--bad)"><input type="checkbox" id="sLive" ${p.auto_publish_live?'checked':''}>自动正式发布（不勾只演练）</label></div></div></div>
+    <div class="fi"><label>文件夹</label><div>
+      ${[['materials_dir','素材'],['output_dir','成片'],['music_dir','配乐'],['links_dir','链接']].map(([k,l])=>`<div class="row" style="margin-bottom:6px;align-items:center"><span class="sub" style="width:40px">${l}</span><input class="f" data-path="${k}" style="flex:1" value="${esc(rp[k]||'')}" placeholder="${esc(s.paths[k])}"></div>`).join('')}
+      <div class="help">留空就用数据目录下的默认文件夹。已有素材可以直接填原来的文件夹。</div></div></div>
+    <div class="fi"><label>tk-farm 位置</label><div><input class="f" id="sFarm" style="width:100%" value="${esc(s.tkfarm_dir||'')}" placeholder="不用 tk-farm 就留空"></div></div>
+    <div class="fi"><label></label><div><button class="btn pri" id="sSave">保存设置</button></div></div>`;
+  $('#sSave').onclick=async()=>{const paths={};$$('[data-path]').forEach(i=>paths[i.dataset.path]=i.value.trim());
+    if($('#sLive').checked&&!(p.auto_publish_live)&&!confirm('打开「自动正式发布」后，流水线会不经确认直接把成片公开发到 TikTok。确定？'))return;
+    await post('/api/settings/save',{preset:$('#sPreset').value,tkfarm_dir:$('#sFarm').value,paths,
+      collect:{daily_target:+$('#sTarget').value,max_checks:+$('#sMax').value},
+      edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
+      pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
+
+go('home');refresh().then(()=>{renderQueue();renderAccs();renderTpls();fillAccSelects();renderHome()});loadSched();get('/api/videos').then(v=>{V=v;$('#nLib').textContent=v.length});
+setInterval(refresh,2000);
+</script>
+</body>
+</html>

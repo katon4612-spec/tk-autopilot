@@ -1,0 +1,67 @@
+# AGENTS.md — 给 AI 智能体（Codex / Claude Code / 其他）的说明
+
+这个仓库是 **TK Autopilot**：短视频素材搜集 → 下载 → 自动剪辑 → 多账号发布 的本地软件。
+人用网页面板，智能体用同一套命令行。你（智能体）的工作通常是：**跑流水线、检查质量、处理报错**。
+
+## 先读
+1. `python -m autopilot status` —— 当前素材、成片、队列、账号、最近的提醒（JSON）。
+2. `python -m autopilot doctor` —— 环境是否齐全。
+3. `data/config.json` —— 用户设置；`presets/<preset>.json` —— 题材规则（搜哪些博主、外观、剪辑模板、文案、硬性规则 `rules`）。
+   **`rules` 里的每一条都是用户明确提过的要求，必须遵守。**
+
+Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根目录运行 `python -m autopilot ...`。
+
+## 命令
+| 命令 | 作用 |
+|---|---|
+| `collect [--target N]` | 在 Instagram 搜集素材链接（需要先 `login instagram`，由用户本人登录） |
+| `add-links URL... / --file f.txt` | 把你自己找到的链接写进今天的链接文件 |
+| `download` | 下载所有链接文件里的视频（已下的跳过） |
+| `analyze [--limit N] [--all]` | 分析素材画面：清晰度、运动量、外观占比、原片转场 |
+| `materials [--mark good/bad/used/none] [--author X]` | 列出素材（JSON） |
+| `mark good/bad/used/clear CODE...` | 给素材打标记（剪辑只用 good/好博主的素材，bad 永远不用） |
+| `plan [-n N]` | 只出剪辑方案，不渲染（写到 data/plans/） |
+| `make [-n N]` | 自动挑镜头 + 渲染成片，素材自动标为 used |
+| `render NAME` | 按 data/plans/NAME.json 渲染（你可以先改方案里的 file/start 再渲染） |
+| `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
+| `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |
+| `publish [--live] [--account A] [--item ID]` | 发布；**不加 --live 只演练**（停在发布按钮前） |
+| `daily [--steps collect,download,...]` | 跑一遍每日流水线 |
+
+## 你比程序做得好的地方（推荐的智能体工作流）
+程序挑素材只看颜色、清晰度和运动量，**看不出画面里有没有人、手、字幕、张嘴打哈欠、AI 画面**。这正是你该补的：
+
+1. **审素材**：`python -m autopilot materials --mark none --limit 40`，用缩略图（`data/thumbs/m_<文件名>.jpg`，
+   没有的话 `ffmpeg -ss 1 -i <素材> -frames:v 1 x.jpg` 自己截）逐个看，按 `rules` 判断：
+   合格的 `mark good`，不合格的 `mark bad --note 原因`。
+2. **审成片**：每条成片都有分镜图 `data/plans/<成片名>.jpg`（6 个镜头各取一帧）。看到有人、字幕、
+   张嘴、场景不统一的镜头：把对应素材 `mark bad`，删掉这条成片，重新 `make -n 1`。
+3. **写文案**：按预设 `captions` 的风格（英文一句 + 结尾问题引导评论 + 4~5 个标签），每条都不一样。
+4. **搜集**：用户的智能体如果有浏览器工具，也可以按 `agent/collect_prompt.md` 自己去找素材，
+   找到的链接用 `add-links` 交给下载器。
+
+## 绝对不要做
+- 不要替用户登录、输入密码或验证码；`login` 命令只是打开窗口，由用户自己操作。
+- 不要在用户没明确同意时加 `--live` 正式发布，也不要打开 `pipeline.auto_publish_live`。
+- 不要点赞、关注、评论、收藏别人的内容；不要做伪造指纹、反检测、养号刷量。
+- 遇到 Instagram 429 / 操作受限就停，不要重试硬撞。
+- 不要把 `data/` 里的任何东西（Cookie、账号、素材）提交到 git 或发到别处。
+- 不要用转载号（预设 `collect.blacklist`）的素材；授权要找原作者。
+
+## 代码结构
+```
+autopilot/
+  core.py       路径、配置（data/config.json 叠在 config.example.json 上）、日志、锁、提醒
+  collect.py    Instagram 搜集（Playwright，独立浏览器资料夹 data/browser/instagram）
+  download.py   yt-dlp 下载
+  materials.py  素材索引、画面分析、标记
+  editor.py     自动挑镜头 + ffmpeg 渲染（模板在预设 templates 里）
+  browsers.py   账号环境：local（内置 Chromium）/ tkfarm / hubstudio
+  publisher.py  TikTok Studio 上传、文案、可见范围、定时、作品数据同步、置顶评论
+  pipeline.py   每日流水线
+  scheduler.py  Windows 计划任务
+  panel.py      网页面板后端（web/panel.html 是前端）
+  cli.py        命令行
+presets/        题材预设（新题材：复制 piglet.json 改）
+```
+改代码后跑 `python -m autopilot doctor` 和 `python -m unittest discover tests`。

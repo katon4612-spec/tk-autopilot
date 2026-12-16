@@ -1,0 +1,14 @@
+# 用户数据（账号、Cookie、素材、成片、日志）——绝不上传
+data/
+.venv/
+__pycache__/
+*.pyc
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.m4a
+*.mp3
+*.wav
+cookies*.txt
+.env
