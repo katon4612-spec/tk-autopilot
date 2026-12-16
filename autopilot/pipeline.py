@@ -9,27 +9,59 @@ from . import core
 from .core import log
 
 
+def mix_caption(parts, n, rng):
+    """文案裂变：开头一句 + 表情 + 结尾问题 + 标签（必带的 + 随机挑几个），每次随机组合"""
+    pick = lambda k: rng.choice([x for x in parts.get(k) or [] if x.strip()] or [""])
+    head = " ".join(x for x in (pick("openers").replace("{n}", str(n)), pick("emojis"), pick("questions")) if x)
+    fixed = [t for t in parts.get("tags_fixed") or [] if t.strip()]
+    pool = [t for t in parts.get("tags_pool") or [] if t.strip() and t not in fixed]
+    k = min(int(parts.get("tags_count", 3)), len(pool))
+    tags = fixed + rng.sample(pool, k)
+    if parts.get("shuffle_tags", True):
+        rng.shuffle(tags)
+    return head + ("\n" + " ".join(tags) if tags else "")
+
+
+def can_mix(parts):
+    return bool(parts) and any(x.strip() for x in parts.get("openers") or [])
+
+
 def caption_for(cfg, preset, account, k):
+    """整句模板（文案模板页 / 预设 captions）和文案裂变词库（预设 caption_parts）都有时，
+    大约 7 成用裂变组合、3 成用整句模板；最近 50 条用过的文案不再用。"""
+    import random
     caps = [c for c in (cfg.get("caption_templates") or preset.get("captions") or []) if c.strip()]
     pins = [c for c in (cfg.get("pinned_comments") or preset.get("pinned_comments") or []) if c.strip()]
+    parts = preset.get("caption_parts") or {}
     from . import publisher
     q = publisher.load_queue()
     n = sum(1 for it in q if it.get("account") == account) + 1      # 「part N」接着往下编
-    used = {(it.get("caption") or "").split("\n\n🎵")[0] for it in q[-20:]}   # 去掉配乐署名再比
+    used = {(it.get("caption") or "").split("\n\n🎵")[0] for it in q[-50:]}   # 去掉配乐署名再比
+    rng = random.Random()
+    ratio = float(parts.get("mix_ratio", 0.7))
     cap = ""
-    for c in caps[k % len(caps):] + caps[:k % len(caps)] if caps else []:
-        cap = c.replace("{n}", str(n))
-        if cap not in used:
-            break
-    pin = pins[(n + k) % len(pins)].replace("{n}", str(n + 1)) if pins else ""
+    if can_mix(parts) and (not caps or rng.random() < ratio):
+        for _ in range(40):
+            cap = mix_caption(parts, n, rng)
+            if cap not in used:
+                break
+    else:
+        for c in caps[k % len(caps):] + caps[:k % len(caps)] if caps else []:
+            cap = c.replace("{n}", str(n))
+            if cap not in used:
+                break
+    recent_pins = [it.get("pinned_comment") for it in q[-3:]]
+    pin = ""
+    if pins:
+        order = pins[(n + k) % len(pins):] + pins[:(n + k) % len(pins)]
+        pin = next((p for p in order if p.replace("{n}", str(n + 1)) not in recent_pins), order[0]).replace("{n}", str(n + 1))
     return cap, pin
-
 
 def queue_new(cfg, preset, files):
     from . import publisher
-    accs = [a for a in cfg.get("accounts", []) if a.get("enabled")]
+    accs = core.topic_accounts(cfg)
     if not accs:
-        log("没有启用的账号，成片先不进队列")
+        log(f"没有绑定题材「{core.active_topic()}」的启用账号，成片先不进队列")
         return 0
     rr = itertools.cycle(accs)
     n = 0
@@ -53,39 +85,60 @@ def publish_subprocess(cfg, live):
     return r.returncode
 
 
-def run(only=None):
+def topics_to_run(cfg):
+    """启用账号绑定的题材（默认题材排第一）；一个账号都没有就只跑默认题材"""
+    d = cfg["default_preset"]
+    ts = []
+    for a in cfg.get("accounts", []):
+        t = core.account_topic(cfg, a)
+        if a.get("enabled") and t not in ts:
+            ts.append(t)
+    ts = [t for t in ts if t in core.list_presets()] or [d]
+    return sorted(ts, key=lambda t: t != d)
+
+
+def run_topic(steps, pc):
     cfg = core.load_cfg()
     preset = core.load_preset(cfg)
+    made = []
+    for step in steps:
+        try:
+            if step == "collect":
+                from . import collect
+                collect.run()
+            elif step == "download":
+                from . import download
+                download.run()
+            elif step == "analyze":
+                from . import materials
+                materials.analyze()
+            elif step == "make":
+                from . import editor
+                made = editor.run().get("made", [])
+            elif step == "variants" and made:
+                from . import variants
+                done = variants.daily(made, pc.get("auto_queue", True) and "queue" in steps)
+                made = [f for f in made if f not in done]      # 已经按版本入队的原片，「进队列」步骤不再重复放
+            elif step == "queue" and pc.get("auto_queue", True) and made:
+                queue_new(cfg, preset, made)
+        except SystemExit:
+            raise
+        except Exception as e:
+            log(f"[{core.active_topic()}] 步骤 {step} 失败：{e}")
+            core.alert("流水线", f"{core.active_topic()} · {step} 失败：{str(e).splitlines()[0][:150]}")
+
+
+def run(only=None, topic=None):
+    cfg = core.load_cfg(raw=True)
     pc = cfg.get("pipeline") or {}
     steps = only or pc.get("steps") or []
-    log(f"===== 每日流水线：{' → '.join(steps)} =====")
-    made = []
+    topics = [topic] if topic else topics_to_run(cfg)
+    log(f"===== 每日流水线：{' → '.join(steps)}　题材：{'、'.join(topics)} =====")
     with core.Lock("每日流水线"):
-        for step in steps:
-            try:
-                if step == "collect":
-                    from . import collect
-                    collect.run()
-                elif step == "download":
-                    from . import download
-                    download.run()
-                elif step == "analyze":
-                    from . import materials
-                    materials.analyze()
-                elif step == "make":
-                    from . import editor
-                    made = editor.run().get("made", [])
-                elif step == "variants" and made:
-                    from . import variants
-                    done = variants.daily(made, pc.get("auto_queue", True) and "queue" in steps)
-                    made = [f for f in made if f not in done]      # 已经按版本入队的原片，「进队列」步骤不再重复放
-                elif step == "queue" and pc.get("auto_queue", True) and made:
-                    queue_new(cfg, preset, made)
-            except SystemExit:
-                raise
-            except Exception as e:
-                log(f"步骤 {step} 失败：{e}")
-                core.alert("流水线", f"{step} 失败：{str(e).splitlines()[0][:150]}")
+        for t in topics:
+            with core.topic(t):
+                log(f"--- 题材：{t}（{core.load_preset().get('title', '')}）---")
+                run_topic([s for s in steps if s != "publish"], pc)
     if "publish" in steps:
         publish_subprocess(cfg, bool(pc.get("auto_publish_live")))
     log("===== 流水线结束 =====")

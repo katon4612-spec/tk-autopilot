@@ -2,7 +2,7 @@
 
 所有用户数据都放在 data/ 目录（不进 git），代码更新（git pull）不会碰到它。
 """
-import datetime, json, os, pathlib, shutil, subprocess, sys, uuid
+import contextlib, datetime, json, os, pathlib, re, shutil, subprocess, sys, threading, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = pathlib.Path(os.environ.get("AUTOPILOT_DATA") or (ROOT / "data")).resolve()
@@ -41,18 +41,94 @@ def deep_merge(base, over):
     return out
 
 
+# ---------------- 题材（多题材并行） ----------------
+# 默认题材 = config 里的 preset，沿用 config 的素材/链接文件夹（老用户的数据不动）。
+# 其他题材各有自己的工作区 data/topics/<题材>/：素材、链接、分析索引、标记、搜集记录、裂变配乐。
+# 成片、发布队列、账号、日志所有题材共用（成片文件名前缀不同，不会撞）。
+_CTX = threading.local()
+
+
+def current_topic():
+    return getattr(_CTX, "topic", None) or os.environ.get("AUTOPILOT_TOPIC") or None
+
+
+def set_topic(name):
+    _CTX.topic = valid_topic(name) if name else None
+
+
+@contextlib.contextmanager
+def topic(name):
+    old = getattr(_CTX, "topic", None)
+    set_topic(name)
+    try:
+        yield
+    finally:
+        _CTX.topic = old
+
+
+def valid_topic(name):
+    name = str(name or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_\-\u4e00-\u9fff]{1,40}", name):
+        raise ValueError("题材名只能用字母、数字、汉字、- 和 _")
+    return name
+
+
+def default_topic():
+    return read_json(CFG_FILE, {}).get("preset") or read_json(ROOT / "config.example.json", {}).get("preset") or "piglet"
+
+
+def active_topic():
+    return current_topic() or default_topic()
+
+
+def is_default_topic():
+    return active_topic() == default_topic()
+
+
+def tdata():
+    """当前题材的数据目录：默认题材 = data/，其他 = data/topics/<题材>/"""
+    if is_default_topic():
+        return DATA
+    d = DATA / "topics" / active_topic()
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def account_topic(cfg, acc):
+    return acc.get("preset") or cfg.get("default_preset") or cfg.get("preset")
+
+
+def topic_accounts(cfg, enabled=True):
+    """绑定了当前题材的账号"""
+    t = active_topic()
+    return [a for a in cfg.get("accounts", []) if (a.get("enabled") or not enabled) and account_topic(cfg, a) == t]
+
+
 # ---------------- 配置 ----------------
-def load_cfg():
-    """data/config.json 叠在 config.example.json 上面：新版本加的配置项会自动带默认值"""
+def load_cfg(raw=False):
+    """data/config.json 叠在 config.example.json 上面：新版本加的配置项会自动带默认值。
+    当前题材不是默认题材时：preset 换成该题材，素材/链接文件夹换成该题材自己的，文案模板页的模板不套用。"""
     base = read_json(ROOT / "config.example.json", {})
     if not CFG_FILE.exists():
         DATA.mkdir(parents=True, exist_ok=True)
         write_json(CFG_FILE, base)
-    return deep_merge(base, read_json(CFG_FILE, {}))
+    cfg = deep_merge(base, read_json(CFG_FILE, {}))
+    cfg["default_preset"] = cfg.get("preset") or "piglet"
+    t = None if raw else current_topic()
+    if t and t != cfg["default_preset"]:
+        cfg["preset"] = t
+        cfg["paths"] = {**(cfg.get("paths") or {}), "materials_dir": str(DATA / "topics" / t / "materials"),
+                        "links_dir": str(DATA / "topics" / t / "links")}
+        cfg["caption_templates"], cfg["pinned_comments"] = [], []
+        cfg["_topic_view"] = True
+    return cfg
 
 
 def save_cfg(cfg):
-    write_json(CFG_FILE, cfg)
+    """只能保存 load_cfg(raw=True) 读到的原始配置"""
+    if cfg.get("_topic_view"):
+        raise RuntimeError("题材视图下的配置不能直接保存，请用 load_cfg(raw=True)")
+    write_json(CFG_FILE, {k: v for k, v in cfg.items() if k != "default_preset"})
 
 
 def path_of(cfg, key, default_sub):
@@ -90,6 +166,35 @@ def load_preset(cfg=None):
         if p.exists():
             return read_json(p, {})
     raise RuntimeError(f"找不到题材预设 {name}（presets/{name}.json）")
+
+
+def preset_file(name):
+    for d in (DATA / "presets", ROOT / "presets"):
+        p = d / f"{name}.json"
+        if p.exists():
+            return p
+    return None
+
+
+def save_preset(name, data):
+    """存到 data/presets/（代码更新不会覆盖）"""
+    name = valid_topic(name)
+    write_json(DATA / "presets" / f"{name}.json", {**data, "name": name})
+
+
+def new_topic(name, src=None, title=""):
+    name = valid_topic(name)
+    if name in list_presets():
+        raise ValueError(f"题材 {name} 已经有了")
+    src = src or default_topic()
+    f = preset_file(src)
+    if not f:
+        raise ValueError(f"没有这个题材：{src}")
+    data = read_json(f, {})
+    data["title"] = title or f"{data.get('title', src)}（副本）"
+    data["file_prefix"] = f"TK_{name}_"
+    save_preset(name, data)
+    return {"name": name, "from": src, "file": str(DATA / "presets" / f"{name}.json")}
 
 
 def list_presets():

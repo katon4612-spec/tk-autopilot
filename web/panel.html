@@ -28,6 +28,11 @@ aside:before{content:"";position:absolute;width:260px;height:260px;left:-90px;to
 .logo i{font-style:normal;width:34px;height:34px;border-radius:11px;background:var(--grad);display:grid;place-items:center;font-size:18px;
   box-shadow:0 6px 18px -4px rgba(255,45,111,.6)}
 .menu{padding:8px 12px;flex:1;position:relative}
+.topicsw{padding:0 18px 6px;position:relative}.topicsw label{display:block;font-size:11.5px;color:rgba(255,255,255,.45);margin:0 0 6px 4px}
+.topicsw select{width:100%;background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px}
+.topicsw select option{color:#222}
+.tparts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.capprev{background:var(--bg2,#f6f7fb);border-radius:10px;padding:10px 12px;font-size:12.5px;white-space:pre-wrap;line-height:1.55;margin-top:8px}
 .menu a{display:flex;align-items:center;gap:11px;padding:10px 14px;margin-bottom:3px;border-radius:11px;color:var(--sideink);cursor:pointer;user-select:none;
   transition:background .15s,color .15s;position:relative}
 .menu a:hover{background:rgba(255,255,255,.05);color:#e6e8ee}
@@ -238,6 +243,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 
 <aside>
   <div class="logo"><i>🎬</i>TK Autopilot</div>
+  <div class="topicsw"><label>当前题材</label><select id="topicSel" title="切换后，素材库、流水线、搜集/剪辑任务都按这个题材"></select></div>
   <nav class="menu" id="menu">
     <a data-p="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>流水线</a>
     <a data-p="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>发布队列<span class="n" id="nQueue">0</span></a>
@@ -246,6 +252,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     <a data-p="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>成片库<span class="n" id="nLib">0</span></a>
     <a data-p="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>账号管理<span class="n" id="nAcc">0</span></a>
     <a data-p="tpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z M8 9h8M8 13h8M8 17h5"/></svg>文案模板</a>
+    <a data-p="topic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg>题材</a>
     <a data-p="sched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>定时</a>
     <a data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设置</a>
     <a data-p="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7M9 17h7"/></svg>运行日志</a>
@@ -371,6 +378,16 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     </div>
   </section>
 
+  <section data-page="topic" hidden>
+    <div class="card">
+      <div class="toolbar"><button class="btn pri" id="tpNew">＋ 新建题材</button><span class="sp"></span><span class="sub">每个题材有自己的博主、关键词、颜色筛选、文案词库和配乐关键词；账号在「账号管理」里绑定题材</span></div>
+      <table>
+        <thead><tr><th>题材</th><th>名称</th><th>绑定的账号</th><th>类型</th><th style="width:220px">操作</th></tr></thead>
+        <tbody id="tpBody"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section data-page="sched" hidden>
     <div class="card" style="margin-bottom:16px">
       <div class="toolbar"><b>TikTok 定时发布（美国时间）</b></div>
@@ -437,7 +454,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS={pending:'待发',"dry-ok":'演练通过',posted:'已发布',failed:'失败'};
-const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','常用文案，编辑时一键套用'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
+const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
 let S={queue:[],accounts:[],templates:[],envs:[],accounts_state:{}},V=[],qSel=new Set(),vSel=new Set(),page='home',sched={},OV=null;
 
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err on':'on';clearTimeout(t._h);t._h=setTimeout(()=>t.className=err?'err':'',2600)}
@@ -449,7 +466,7 @@ const postedToday=a=>S.queue.filter(i=>i.account===a&&(i.posted_at||'').startsWi
 const busy=()=>!!S.running;
 
 function go(p){page=p;$$('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$$('section[data-page]').forEach(s=>s.hidden=s.dataset.page!==p);
-  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='home'||p==='set')loadOverview();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
+  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='home'||p==='set')loadOverview();if(p==='topic')loadTopics();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
 $('#menu').onclick=e=>{const a=e.target.closest('a');if(a)go(a.dataset.p)};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)go(g.dataset.goto)});
 
@@ -702,14 +719,14 @@ function renderAccs(){
     const env=S.envs.find(e=>e.name===a.profile);
     const bind=b==='hubstudio'?`<span class="chip">Hubstudio</span> ${esc(a.containerCode||'未填')}`:b==='tkfarm'?`<span class="chip">tk-farm</span> ${a.profile?esc(a.profile)+(env?'':' <span class="sub" style="color:var(--bad)">（没找到）</span>'):'<span style="color:var(--bad)">未绑定</span>'}`:'<span class="chip">内置浏览器</span>';
     const px=b==='local'?(a.proxy?esc(pxShow(a.proxy)):'<span class="sub">直连</span>'):b==='tkfarm'&&env?`<span class="sub">${esc(env.country)} · 在 tk-farm 里</span>`:'<span class="sub">—</span>';
-    return `<tr data-i="${i}"><td class="sub">${i+1}</td><td><b style="font-weight:500">${esc(a.name)}</b>${st&&st.handle?`<div class="sub">TikTok：@${esc(st.handle)}</div>`:''}</td><td>${bind}</td>
+    return `<tr data-i="${i}"><td class="sub">${i+1}</td><td><b style="font-weight:500">${esc(a.name)}</b>${st&&st.handle?`<div class="sub">TikTok：@${esc(st.handle)}</div>`:''}<div class="sub">题材：${esc((TP.topics.find(t=>t.name===(a.preset||TP.default))||{}).title||a.preset||TP.default)}</div></td><td>${bind}</td>
       <td>${px}</td>
       <td>${a.daily_limit} 条/天</td><td>${postedToday(a.name)}</td><td>${runway(a)}</td><td>${login}</td>
       <td><label class="sw"><input type="checkbox" data-en ${a.enabled?'checked':''}><span></span></label></td>
       <td class="op">${b==='local'?'<button class="link" data-a="open" title="打开这个账号的浏览器窗口，自己登录 TikTok">打开窗口登录</button>':''}<button class="link" data-a="check" ${busy()?'disabled':''} title="检查登录，并同步账号名、作品数据，补发置顶评论">检查/同步</button>${st&&st.shot?'<button class="link" data-a="shot">截图</button>':''}<button class="link" data-a="edit">编辑</button><button class="link red" data-a="del">删除</button></td></tr>`}).join('')
     :`<tr><td colspan="10"><div class="empty">还没有账号<br><button class="btn pri" onclick="editAcc(-1)">＋ 新建账号</button></div></td></tr>`;
 }
-async function saveAccs(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);if(msg)toast(msg);await refresh();renderAccs();renderTpls();fillAccSelects();renderQueue()}
+async function saveAccs(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);loadTopics();if(msg)toast(msg);await refresh();renderAccs();renderTpls();fillAccSelects();renderQueue()}
 $('#accBody').addEventListener('change',e=>{if(e.target.dataset.en===undefined)return;const a=S.accounts[+e.target.closest('tr').dataset.i];a.enabled=e.target.checked;saveAccs(a.enabled?`已启用 ${a.name}`:`已停用 ${a.name}`)});
 $('#accBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i,a=S.accounts[i];
   const act=e.target.dataset.a;
@@ -733,12 +750,14 @@ function editAcc(i){const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:''
     <div class="fi" id="aTk"><label>tk-farm 环境</label><select class="f" id="aProfile" style="width:100%"><option value="">请选择</option>${envOpts}</select>
       <div class="help">${S.envs.length?'环境的代理和登录都在 tk-farm 面板里管理。':'没读到 tk-farm 的环境：在「设置」里填 tk-farm 文件夹位置。'}</div></div>
     <div class="fi" id="aHub"><label>Hubstudio 环境ID</label><input class="f" id="aCode" style="width:100%" value="${esc(a.containerCode||'')}"></div>
+    <div class="fi"><label>题材</label><select class="f" id="aTopic" style="width:100%"><option value="">跟随默认题材（${esc(TP.default)}）</option>${TP.topics.map(t=>`<option value="${esc(t.name)}" ${t.name===a.preset?'selected':''}>${esc(t.title||t.name)}</option>`).join('')}</select>
+      <div class="help">这个号发什么内容。每天的流水线按题材分别搜集、剪辑，成片只分给绑定了该题材的账号。</div></div>
     <div class="fi"><label>每日上限</label><input class="f" id="aLimit" type="number" min="0" max="10" value="${a.daily_limit}" style="width:120px"> <span class="sub">条/天（建议 1 条）</span></div>
     <div class="fi"><label>启用</label><label class="sw"><input type="checkbox" id="aEn" ${a.enabled?'checked':''}><span></span></label><div class="help">停用后自动发布、自动分配成片都会跳过这个账号</div></div>`,
     `<button class="btn" id="aCancel">取消</button><button class="btn pri" id="aSave">保存</button>`);
   const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
   $('#aCancel').onclick=closeDrawer;
-  $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aProxy').value.trim(),profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
+  $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aProxy').value.trim(),profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
     if(!n.name)return toast('请填账号名',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
@@ -794,7 +813,8 @@ function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];
   $('#setForm').innerHTML=`
-    <div class="fi"><label>题材预设</label><div><select class="f" id="sPreset">${s.presets.map(x=>`<option ${x===s.preset?'selected':''}>${esc(x)}</option>`).join('')}</select>
+    <div class="fi"><label>默认题材</label><div><select class="f" id="sPreset">${s.presets.map(x=>`<option ${x===s.raw_preset?'selected':''}>${esc(x)}</option>`).join('')}</select>
+      <div class="help">没绑定题材的账号用默认题材；下面「文件夹」里的素材、链接位置也属于默认题材，其他题材的素材放在 ${esc(s.data_dir)}\\topics\\题材代号\\。正在查看：${esc(s.preset_title||s.topic)}。</div>
       <div class="help">${esc(s.preset_title)}。预设在 presets/ 文件夹：搜哪些博主/关键词、转载号黑名单、外观颜色、剪辑模板、文案。想改又不想被更新覆盖，就复制一份到 data/presets/ 再改。</div>
       ${s.rules.length?`<div class="help">规则：${s.rules.map(esc).join('；')}</div>`:''}</div></div>
     <div class="fi"><label>每天搜集</label><div><input class="f" id="sTarget" type="number" min="1" value="${c.daily_target||100}" style="width:110px"> 条　最多检查 <input class="f" id="sMax" type="number" min="10" value="${c.max_checks||400}" style="width:110px"> 条
@@ -817,8 +837,7 @@ function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.
       <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVOrig" ${vc.include_original!==false?'checked':''}>原曲版也发（算一个版本）</label>
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVFetch" ${vc.auto_fetch!==false?'checked':''}>没用过的歌不够时自动下载</label>
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVCc0" ${mf.cc0_only?'checked':''}>只下载 CC0（不用署名）</label></div>
-      <div class="row" style="margin-top:8px;align-items:center"><span class="sub">下载关键词</span><input class="f" id="sVKw" style="flex:1" value="${esc(mf.keywords||'happy ukulele, cute, playful, upbeat')}"></div>
-      <div class="help">从 Openverse 免版权曲库下载（只要允许商用和改编的授权），用英文关键词，逗号分隔。需要署名的歌会自动在文案末尾加署名。</div></div></div>
+      <div class="help">从 Openverse 免版权曲库下载（只要允许商用和改编的授权）。下载关键词每个题材不一样，在「题材」页里设。需要署名的歌会自动在文案末尾加署名。</div></div></div>
     <div class="fi"><label>文件夹</label><div>
       ${[['materials_dir','素材'],['output_dir','成片'],['music_dir','配乐'],['links_dir','链接']].map(([k,l])=>`<div class="row" style="margin-bottom:6px;align-items:center"><span class="sub" style="width:40px">${l}</span><input class="f" data-path="${k}" style="flex:1" value="${esc(rp[k]||'')}" placeholder="${esc(s.paths[k])}"></div>`).join('')}
       <div class="help">留空就用数据目录下的默认文件夹。已有素材可以直接填原来的文件夹。</div></div></div>
@@ -830,8 +849,92 @@ function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.
       collect:{daily_target:+$('#sTarget').value,max_checks:+$('#sMax').value},
       edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
       variants:{per_account:+$('#sVPer').value||1,include_original:$('#sVOrig').checked,auto_fetch:$('#sVFetch').checked},
-      music_fetch:{keywords:$('#sVKw').value.trim(),cc0_only:$('#sVCc0').checked},
+      music_fetch:{cc0_only:$('#sVCc0').checked},
       pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
+
+// ---------------- 题材 ----------------
+let TP={topics:[],current:'',default:''};
+const lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const words=t=>String(t||'').split(/[\s,，]+/).map(x=>x.trim()).filter(Boolean);
+const blocks=t=>String(t||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+function setTopicCookie(v){document.cookie='topic='+encodeURIComponent(v)+';path=/;max-age=31536000;SameSite=Strict'}
+async function loadTopics(){TP=await get('/api/topics');
+  $('#topicSel').innerHTML=TP.topics.map(t=>`<option value="${esc(t.name)}" ${t.name===TP.current?'selected':''}>${esc(t.title||t.name)}${t.default?'（默认）':''}</option>`).join('');
+  $('#tpBody').innerHTML=TP.topics.map(t=>`<tr data-n="${esc(t.name)}"><td><b style="font-weight:500">${esc(t.name)}</b>${t.name===TP.current?' <span class="tag s-posted">正在查看</span>':''}</td><td>${esc(t.title)}</td>
+    <td>${t.accounts.length?t.accounts.map(esc).join('、'):'<span class="sub">没有</span>'}</td>
+    <td>${t.default?'<span class="chip">默认题材</span> ':''}${t.custom?'<span class="sub">自己的（data/presets）</span>':'<span class="sub">软件自带</span>'}</td>
+    <td class="op"><button class="link" data-a="edit">编辑</button>${t.name!==TP.current?'<button class="link" data-a="view">切换查看</button>':''}<button class="link" data-a="copy">复制成新题材</button>${t.custom&&!t.builtin&&!t.default?'<button class="link red" data-a="del">删除</button>':''}</td></tr>`).join('')}
+$('#topicSel').onchange=e=>{setTopicCookie(e.target.value);location.reload()};
+$('#tpNew').onclick=()=>newTopic(TP.default);
+$('#tpBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-n]');if(!tr)return;const n=tr.dataset.n,a=e.target.dataset.a;
+  if(a==='edit')editTopic(n);if(a==='copy')newTopic(n);
+  if(a==='view'){setTopicCookie(n);location.reload()}
+  if(a==='del'&&confirm(`删除题材 ${n}？它的素材文件夹会保留。`)){await post('/api/topic/delete',{name:n});loadTopics()}});
+function newTopic(from){
+  openDrawer('新建题材',`
+    <div class="fi"><label>题材代号 <span class="req">*</span></label><input class="f" id="ntName" style="width:100%" placeholder="例如 corgi（英文、数字、汉字都行）"><div class="help">用作文件夹名，建好不能改。</div></div>
+    <div class="fi"><label>名称</label><input class="f" id="ntTitle" style="width:100%" placeholder="例如 柯基卡点混剪"></div>
+    <div class="fi"><label>从哪个题材复制</label><select class="f" id="ntFrom" style="width:100%">${TP.topics.map(t=>`<option value="${esc(t.name)}" ${t.name===from?'selected':''}>${esc(t.title||t.name)}</option>`).join('')}</select>
+      <div class="help">剪辑模板、规则等先照搬，建好后再改博主、关键词、颜色、文案。</div></div>`,
+    `<button class="btn" id="ntCancel">取消</button><button class="btn pri" id="ntGo">建好并编辑</button>`);
+  $('#ntCancel').onclick=closeDrawer;
+  $('#ntGo').onclick=async()=>{const name=$('#ntName').value.trim();if(!name)return toast('请填题材代号',1);
+    await post('/api/topic/new',{name,title:$('#ntTitle').value.trim(),from:$('#ntFrom').value});await loadTopics();editTopic(name)}}
+function mixPreview(cp){const r=a=>a.length?a[Math.floor(Math.random()*a.length)]:'';const out=[];
+  for(let i=0;i<4;i++){const head=[r(cp.openers||[]).replace('{n}',String(i+1)),r(cp.emojis||[]),r(cp.questions||[])].filter(Boolean).join(' ');
+    const pool=(cp.tags_pool||[]).filter(t=>!(cp.tags_fixed||[]).includes(t)).sort(()=>Math.random()-.5).slice(0,cp.tags_count||0);
+    const tags=[...(cp.tags_fixed||[]),...pool].sort(()=>Math.random()-.5);out.push(head+(tags.length?'\n'+tags.join(' '):''))}return out.join('\n\n')}
+async function editTopic(name){const d=await post('/api/topic/get',{name},1);const c=d.collect||{},lk=d.look||{},cp=d.caption_parts||{};
+  const ta=(id,v,rows,ph)=>`<textarea class="f" id="${id}" rows="${rows||4}" style="width:100%" placeholder="${ph||''}">${esc(v)}</textarea>`;
+  const nm=(id,v,w,st)=>`<input class="f" id="${id}" type="number" ${st?`step="${st}"`:''} value="${v??''}" style="width:${w||110}px">`;
+  openDrawer('编辑题材：'+(d.title||name),`
+    <div class="fi"><label>名称</label><input class="f" id="eTitle" style="width:100%" value="${esc(d.title||'')}"></div>
+    <div class="fi"><label>成片文件名前缀</label><input class="f" id="ePrefix" style="width:100%" value="${esc(d.file_prefix||'')}"><div class="help">成片叫「前缀 + 博主 + 日期」，不同题材的前缀要不一样</div></div>
+    <h4 style="margin:18px 0 8px">搜集素材（Instagram）</h4>
+    <div class="fi"><label>好博主</label>${ta('eGood',(c.good_creators||[]).join('\n'),4,'一行一个账号名，不带 @')}<div class="help">每天都看，不看点赞，只看画面颜色。只放原创号、已授权的号。</div></div>
+    <div class="fi"><label>其他博主</label>${ta('eOther',(c.other_creators||[]).join('\n'),3,'一行一个')}<div class="help">轮流看，要达到点赞门槛才收。</div></div>
+    <div class="fi"><label>话题标签/关键词</label>${ta('eKw',(c.keywords||[]).join('\n'),3,'一行一个，不带 #，例如 corgi')}</div>
+    <div class="fi"><label>转载号黑名单</label>${ta('eBlack',(c.blacklist||[]).join('\n'),3,'一行一个')}<div class="help">这些号的内容一律不收（授权要找原作者）。</div></div>
+    <div class="fi"><label>转载标记词</label><input class="f" id="eCredit" style="width:100%" value="${esc((c.credit_markers||[]).join(', '))}"><div class="help">文案里出现这些词（如 cr:、credit）就当转载，不收。逗号分隔。</div></div>
+    <div class="fi"><label>点赞门槛</label><div>其他博主 ≥ ${nm('eLikes',c.min_likes)} 　颜色像目标的 ≥ ${nm('eLikes2',c.min_likes_target_look)}</div></div>
+    <h4 style="margin:18px 0 8px">颜色筛选</h4>
+    <div class="fi"><label>启用</label><label class="sw"><input type="checkbox" id="eLookOn" ${lk.enabled!==false?'checked':''}><span></span></label><div class="help">按主体颜色粗筛（比如粉白小猪）。题材颜色不固定就关掉。</div></div>
+    <div class="fi"><label>目标是什么</label><input class="f" id="eLookDesc" style="width:100%" value="${esc(lk.description||'')}"></div>
+    <div class="fi"><label>颜色范围</label><div>色相 <input class="f" id="eHue" style="width:150px" value="${esc((lk.hue_ranges||[]).map(r=>r.join('-')).join(', '))}"> 饱和度 <input class="f" id="eSat" style="width:110px" value="${esc((lk.sat_range||[0.1,0.55]).join('-'))}"> 最低亮度 ${nm('eVal',lk.val_min??0.55,90,'0.05')}　占比 ≥ ${nm('eLookMin',c.min_target_look??0.1,90,'0.01')}
+      <div class="help">色相 0~360：红 0、橙 30、黄 60、绿 120、蓝 220、粉 330，可写多段如「330-360, 0-25」。饱和度、亮度 0~1。</div></div></div>
+    <h4 style="margin:18px 0 8px">文案裂变（随机组合，每条都不一样）</h4>
+    <div class="tparts">
+      <div><div class="sub" style="margin-bottom:4px">开头一句（一行一句，可写 {n}）</div>${ta('eOpen',(cp.openers||[]).join('\n'),8)}</div>
+      <div><div class="sub" style="margin-bottom:4px">表情（一行一组）</div>${ta('eEmo',(cp.emojis||[]).join('\n'),8)}</div>
+      <div><div class="sub" style="margin-bottom:4px">结尾问题（一行一句）</div>${ta('eQ',(cp.questions||[]).join('\n'),8)}</div></div>
+    <div class="fi" style="margin-top:10px"><label>标签</label><div style="flex:1">必带 <input class="f" id="eTagFix" style="width:100%" value="${esc((cp.tags_fixed||[]).join(' '))}">
+      <div style="margin-top:6px">随机池 <input class="f" id="eTagPool" style="width:100%" value="${esc((cp.tags_pool||[]).join(' '))}"></div>
+      <div style="margin-top:6px">每条从随机池挑 ${nm('eTagN',cp.tags_count??3,70)} 个　裂变占比 ${nm('eRatio',cp.mix_ratio??0.7,80,'0.1')} <span class="sub">（其余用整句文案）</span></div></div></div>
+    <div class="fi"><label>预览</label><div style="flex:1"><button class="btn sm" id="ePrev">随机生成 4 条看看</button><div class="capprev" id="ePrevOut" hidden></div></div></div>
+    <div class="fi"><label>整句文案</label>${ta('eCaps',(d.captions||[]).join('\n\n'),6,'每条之间空一行；可写 {n}')}<div class="help">和裂变混着用；「文案模板」页编辑的也是这里（默认题材除外，默认题材用自己的模板）。</div></div>
+    <div class="fi"><label>置顶评论</label>${ta('ePins',(d.pinned_comments||[]).join('\n'),3,'一行一条，可写 {n}')}</div>
+    <div class="fi"><label>配乐下载关键词</label><input class="f" id="eMusic" style="width:100%" value="${esc(d.music_keywords||'')}" placeholder="英文，逗号分隔，例如 happy ukulele, cute"><div class="help">配乐裂变时，歌不够就按这些词去免版权曲库下载。</div></div>
+    <div class="fi"><label>硬性规则</label>${ta('eRules',(d.rules||[]).join('\n'),3,'一行一条，给人和 AI 审片时看')}</div>`,
+    `<button class="btn" id="eCancel">取消</button><button class="btn pri" id="eSave">保存题材</button>`);
+  const parts=()=>({openers:lines($('#eOpen').value),emojis:lines($('#eEmo').value),questions:lines($('#eQ').value),
+    tags_fixed:words($('#eTagFix').value),tags_pool:words($('#eTagPool').value),tags_count:+$('#eTagN').value||0,mix_ratio:Math.min(1,Math.max(0,+$('#eRatio').value))});
+  $('#ePrev').onclick=()=>{const o=$('#ePrevOut');o.hidden=false;o.textContent=parts().openers.length?mixPreview(parts()):'先填几句「开头一句」'};
+  $('#eCancel').onclick=closeDrawer;
+  $('#eSave').onclick=async()=>{
+    const rng=v=>v.split(/[,，]/).map(x=>x.trim()).filter(Boolean).map(x=>x.split('-').map(Number)).filter(r=>r.length===2&&r.every(n=>!isNaN(n)));
+    const sat=$('#eSat').value.split('-').map(Number);
+    const data={title:$('#eTitle').value.trim(),file_prefix:$('#ePrefix').value.trim(),
+      collect:{good_creators:lines($('#eGood').value).map(x=>x.replace(/^@/,'')),other_creators:lines($('#eOther').value).map(x=>x.replace(/^@/,'')),
+        keywords:lines($('#eKw').value).map(x=>x.replace(/^#/,'')),blacklist:lines($('#eBlack').value).map(x=>x.replace(/^@/,'')),
+        credit_markers:$('#eCredit').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
+        min_likes:+$('#eLikes').value||0,min_likes_target_look:+$('#eLikes2').value||0,min_target_look:+$('#eLookMin').value||0},
+      look:{enabled:$('#eLookOn').checked,description:$('#eLookDesc').value.trim(),hue_ranges:rng($('#eHue').value),
+        sat_range:sat.length===2&&sat.every(n=>!isNaN(n))?sat:[0.1,0.55],val_min:+$('#eVal').value||0},
+      caption_parts:parts(),captions:blocks($('#eCaps').value),pinned_comments:lines($('#ePins').value),
+      music_keywords:$('#eMusic').value.trim(),rules:lines($('#eRules').value)};
+    if(!data.file_prefix)return toast('成片文件名前缀不能为空',1);
+    await post('/api/topic/save',{name,data});closeDrawer();loadTopics();refresh()}}
+loadTopics();
 
 go('home');refresh().then(()=>{renderQueue();renderAccs();renderTpls();fillAccSelects();renderHome()});loadSched();get('/api/videos').then(v=>{V=v;$('#nLib').textContent=v.length});
 setInterval(refresh,2000);

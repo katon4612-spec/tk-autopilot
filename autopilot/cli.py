@@ -18,6 +18,7 @@ def main(argv=None):
         except Exception:
             pass
     ap = argparse.ArgumentParser(prog="python -m autopilot", description="TK Autopilot：素材搜集 → 下载 → 剪辑 → 多账号发布")
+    ap.add_argument("--topic", help="在哪个题材下运行（默认题材 = 设置里的题材预设）。例：--topic corgi make")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("panel", help="打开网页面板 http://127.0.0.1:8767").add_argument("--no-browser", action="store_true")
@@ -97,7 +98,17 @@ def main(argv=None):
 
     p = sub.add_parser("status", help="看看现在的情况（JSON）")
 
+    p = sub.add_parser("topics", help="列出所有题材和绑定的账号")
+    p = sub.add_parser("new-topic", help="新建题材（从已有题材复制一份再改）")
+    p.add_argument("name")
+    p.add_argument("--from", dest="src", help="从哪个题材复制（默认 = 默认题材）")
+    p.add_argument("--title", default="")
+
     a = ap.parse_args(argv)
+    if a.topic:
+        if a.topic not in core.list_presets():
+            sys.exit(f"没有这个题材：{a.topic}（现有：{'、'.join(core.list_presets())}）")
+        core.set_topic(a.topic)
 
     if a.cmd == "panel":
         from . import panel
@@ -182,7 +193,7 @@ def main(argv=None):
         publisher.cmd_run(a.live, a.account, a.item)
     elif a.cmd == "daily":
         from . import pipeline
-        pipeline.run(a.steps.split(",") if a.steps else None)
+        pipeline.run(a.steps.split(",") if a.steps else None, a.topic)
     elif a.cmd == "schedule":
         from . import scheduler
         print(scheduler.set_daily(a.time, a.time.lower() != "off"))
@@ -191,13 +202,23 @@ def main(argv=None):
         cfg = core.load_cfg()
         mats = materials.scan(cfg)
         q = publisher.load_queue()
-        _print({"preset": cfg.get("preset"), "data_dir": str(core.DATA), "running": core.running_info(),
+        _print({"preset": cfg.get("preset"), "data_dir": str(core.tdata()), "running": core.running_info(),
                 "materials": {"total": len(mats), "analyzed": sum(m["analyzed"] for m in mats),
                               "good": sum(m["mark"] == "good" for m in mats), "used": sum(m["mark"] == "used" for m in mats)},
                 "videos": len(list(core.output_dir(cfg).glob("*.mp4"))),
                 "queue": {s: sum(1 for it in q if it["status"] == s) for s in ("pending", "dry-ok", "posted", "failed")},
-                "accounts": [{k: a.get(k) for k in ("name", "backend", "enabled", "daily_limit")} for a in cfg.get("accounts", [])],
+                "accounts": [{**{k: a.get(k) for k in ("name", "backend", "enabled", "daily_limit")}, "topic": core.account_topic(cfg, a)}
+                             for a in cfg.get("accounts", [])],
                 "alerts": core.read_json(core.ALERTS, [])[-5:]})
+
+    elif a.cmd == "topics":
+        cfg = core.load_cfg(raw=True)
+        _print([{"name": n, "title": core.read_json(core.preset_file(n), {}).get("title", ""),
+                 "default": n == cfg["default_preset"],
+                 "accounts": [x["name"] for x in cfg.get("accounts", []) if core.account_topic(cfg, x) == n]}
+                for n in core.list_presets()])
+    elif a.cmd == "new-topic":
+        _print(core.new_topic(a.name, a.src, a.title))
 
 
 if __name__ == "__main__":

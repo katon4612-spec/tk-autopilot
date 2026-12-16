@@ -6,7 +6,10 @@
 ## 先读
 1. `python -m autopilot status` —— 当前素材、成片、队列、账号、最近的提醒（JSON）。
 2. `python -m autopilot doctor` —— 环境是否齐全。
-3. `data/config.json` —— 用户设置；`presets/<preset>.json` —— 题材规则（搜哪些博主、外观、剪辑模板、文案、硬性规则 `rules`）。
+3. `data/config.json` —— 用户设置；`presets/<preset>.json`（`data/presets/` 同名优先）—— 题材规则（搜哪些博主、外观、剪辑模板、文案和文案裂变词库 `caption_parts`、配乐关键词、硬性规则 `rules`）。
+4. **多题材**：`python -m autopilot topics` 看有哪些题材、哪些账号绑定（账号的 `preset` 字段，空 = 默认题材）。
+   除默认题材外，每个题材的素材/链接/分析索引/标记/搜集记录/裂变配乐都在 `data/topics/<题材>/`；成片、队列、账号共用。
+   针对某个题材操作要加全局参数：`python -m autopilot --topic corgi materials`、`--topic corgi make`。`daily` 不加就按账号绑定的题材全部跑。
    **`rules` 里的每一条都是用户明确提过的要求，必须遵守。**
 
 Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根目录运行 `python -m autopilot ...`。
@@ -28,6 +31,7 @@ Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根�
 | `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
 | `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |
 | `publish [--live] [--account A] [--item ID]` | 发布；**不加 --live 只演练**（停在发布按钮前） |
+| `topics` / `new-topic NAME --from piglet --title 名称` | 列出题材 / 从已有题材复制一个新题材（再改 data/presets/NAME.json） |
 | `daily [--steps collect,download,...]` | 跑一遍每日流水线（步骤：collect, download, analyze, make, variants, queue, publish）。`variants` 步骤：每条新成片按启用账号数 × `variants.per_account` 生成配乐版本（原曲版算一个），没用过的歌不够时按 `music_fetch.keywords` 自动下载，用过的歌记在 data/music_used.json |
 
 ## 你比程序做得好的地方（推荐的智能体工作流）
@@ -64,6 +68,6 @@ autopilot/
   scheduler.py  Windows 计划任务
   panel.py      网页面板后端（web/panel.html 是前端）
   cli.py        命令行
-presets/        题材预设（新题材：复制 piglet.json 改）
+presets/        题材预设（新题材：new-topic 或面板「题材」页）
 ```
 改代码后跑 `python -m autopilot doctor` 和 `python -m unittest discover tests`。

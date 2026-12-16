@@ -1,7 +1,7 @@
 """网页面板：http://127.0.0.1:8767 （只监听本机）"""
-import json, mimetypes, os, pathlib, subprocess, sys, threading, time, webbrowser
+import json, mimetypes, os, pathlib, re, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, unquote
 
 from . import core, materials, publisher, scheduler, browsers, editor
 
@@ -40,7 +40,9 @@ def spawn(args, desc):
         f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {desc} =====\n")
     f = open(RUN_LOG, "a", encoding="utf-8")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"}
-    subprocess.Popen([py_for(args, cfg), "-m", "autopilot", *args], cwd=str(core.ROOT), stdout=f, stderr=subprocess.STDOUT,
+    t = core.current_topic()          # 面板正在看的题材
+    full = (["--topic", t] if t and args[0] not in ("publish", "check", "login") else []) + args
+    subprocess.Popen([py_for(args, cfg), "-m", "autopilot", *full], cwd=str(core.ROOT), stdout=f, stderr=subprocess.STDOUT,
                      stdin=subprocess.DEVNULL, creationflags=core.NOWIN, env=env)
     time.sleep(1.2)
     return desc + "：已开始，下面看日志"
@@ -78,26 +80,84 @@ def thumb(src, out, w, ss):
 def settings_view(cfg):
     music = [p.name for p in core.music_dir(cfg).iterdir() if p.suffix.lower() in editor.AUDIO_EXT]
     preset = core.load_preset(cfg)
+    rc = core.load_cfg(raw=True)
     return {"preset": cfg.get("preset"), "presets": core.list_presets(), "preset_title": preset.get("title", ""),
             "templates": list((preset.get("templates") or {}).keys()), "music": music,
-            "paths": {"materials_dir": str(core.materials_dir(cfg)), "output_dir": str(core.output_dir(cfg)),
-                      "music_dir": str(core.music_dir(cfg)), "links_dir": str(core.links_dir(cfg))},
-            "raw_paths": cfg.get("paths") or {}, "collect": cfg.get("collect") or {}, "edit": cfg.get("edit") or {},
+            # 「文件夹」设置属于默认题材，按原始配置显示
+            "paths": {"materials_dir": str(core.materials_dir(rc)), "output_dir": str(core.output_dir(rc)),
+                      "music_dir": str(core.music_dir(rc)), "links_dir": str(core.links_dir(rc))},
+            "raw_paths": rc.get("paths") or {}, "topic_dir": str(core.tdata()), "collect": cfg.get("collect") or {}, "edit": cfg.get("edit") or {},
             "pipeline": cfg.get("pipeline") or {}, "tkfarm_dir": cfg.get("tkfarm_dir", ""), "data_dir": str(core.DATA),
-            "rules": preset.get("rules") or [], "variants": cfg.get("variants") or {},
+            "rules": preset.get("rules") or [], "topic": core.active_topic(), "default_topic": cfg["default_preset"],
+            "raw_preset": core.read_json(core.CFG_FILE, {}).get("preset") or cfg["default_preset"], "variants": cfg.get("variants") or {},
             "music_fetch": cfg.get("music_fetch") or {}}
 
 
 def last_report():
-    rep = core.DATA / "reports"
+    rep = core.tdata() / "reports"
     files = sorted(rep.glob("collect_*.md")) if rep.exists() else []
     return files[-1].read_text(encoding="utf-8")[:4000] if files else ""
 
 
+TOPIC_KEYS = ("title", "file_prefix", "collect", "look", "captions", "caption_parts", "pinned_comments", "music_keywords", "rules")
+
+
+def topics_list(c):
+    out = []
+    for n in core.list_presets():
+        f = core.preset_file(n)
+        pr = core.read_json(f, {})
+        out.append({"name": n, "title": pr.get("title", ""), "default": n == c["default_preset"],
+                    "builtin": (core.ROOT / "presets" / f"{n}.json").exists(), "custom": f.parent == core.DATA / "presets",
+                    "accounts": [a["name"] for a in c.get("accounts", []) if core.account_topic(c, a) == n]})
+    return out
+
+
+def topic_api(path, body):
+    c = core.load_cfg(raw=True)
+    if path == "/api/topics":
+        return {"topics": topics_list(c), "current": core.active_topic(), "default": c["default_preset"]}
+    name = core.valid_topic(body.get("name"))
+    if path == "/api/topic/get":
+        f = core.preset_file(name)
+        if not f:
+            raise ValueError("没有这个题材")
+        return core.read_json(f, {})
+    if path == "/api/topic/new":
+        r = core.new_topic(name, body.get("from") or None, (body.get("title") or "").strip())
+        return {**r, "msg": f"已新建题材 {name}"}
+    if path == "/api/topic/save":
+        f = core.preset_file(name)
+        if not f:
+            raise ValueError("没有这个题材")
+        data = core.read_json(f, {})
+        new = body.get("data") or {}
+        for k in TOPIC_KEYS:
+            if k in new:
+                data[k] = {**(data.get(k) or {}), **new[k]} if isinstance(new[k], dict) and isinstance(data.get(k), dict) else new[k]
+        core.save_preset(name, data)
+        return {"msg": "题材已保存（存在 data/presets/，代码更新不会覆盖）"}
+    if path == "/api/topic/delete":
+        if name == c["default_preset"]:
+            raise ValueError("默认题材不能删")
+        if any(core.account_topic(c, a) == name for a in c.get("accounts", [])):
+            raise ValueError("还有账号绑定这个题材，先在账号管理里改掉")
+        f = core.DATA / "presets" / f"{name}.json"
+        if not f.exists() or (core.ROOT / "presets" / f"{name}.json").exists():
+            raise ValueError("软件自带的题材不能删")
+        f.unlink()
+        return {"msg": f"已删除题材 {name}（它的素材文件夹 data/topics/{name} 还在，需要的话自己删）"}
+    raise ValueError("未知操作")
+
+
 def api(path, body):
+    if path.startswith("/api/topic"):
+        return topic_api(path, body)
     c = core.load_cfg()
     if path == "/api/state":
-        return {"accounts": c["accounts"], "templates": c.get("caption_templates", []), "queue": publisher.load_queue(),
+        return {"accounts": c["accounts"], "templates": c.get("caption_templates", []) if core.is_default_topic()
+                else core.load_preset(c).get("captions", []), "topic": core.active_topic(), "default_topic": c["default_preset"],
+                "topics": [{"name": n, "title": core.read_json(core.preset_file(n), {}).get("title", "")} for n in core.list_presets()], "queue": publisher.load_queue(),
                 "running": core.running_info(), "accounts_state": core.read_json(core.LOGS / "accounts_state.json", {}),
                 "envs": browsers.tkfarm_envs(c), "log": log_tail(), "alerts": core.read_json(core.ALERTS, []),
                 "videos_dir": str(core.output_dir(c))}
@@ -112,6 +172,7 @@ def api(path, body):
                 "last_links": links[-1].name if links else "", "ig_login": (core.DATA / "browser" / "instagram").exists(),
                 "report": last_report(), "settings": settings_view(c), "schedule": scheduler.state()}
     if path == "/api/settings/save":
+        c = core.load_cfg(raw=True)
         for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch"):
             if isinstance(body.get(k), dict):
                 c[k] = {**(c.get(k) or {}), **body[k]}
@@ -127,9 +188,9 @@ def api(path, body):
         from . import variants, music
         d = variants.music_folder(c)
         songs = [p.name for p in sorted(d.iterdir()) if p.suffix.lower() in editor.AUDIO_EXT]
-        return {"dir": str(d), "songs": songs, "accounts": [a["name"] for a in c.get("accounts", []) if a.get("enabled")],
+        return {"dir": str(d), "songs": songs, "accounts": [a["name"] for a in core.topic_accounts(c)],
                 "skip_intro": (c.get("variants") or {}).get("skip_intro", 0),
-                "keywords": (c.get("music_fetch") or {}).get("keywords", "happy ukulele, cute, playful, upbeat"),
+                "keywords": core.load_preset(c).get("music_keywords") or (c.get("music_fetch") or {}).get("keywords", "happy ukulele, cute, playful, upbeat"),
                 "credited": sum(1 for v in music.load_credits(c).values() if v.get("license") in music.NEED_CREDIT)}
     if path == "/api/materials":
         return {"items": materials.scan(c), "dir": str(core.materials_dir(c))}
@@ -153,6 +214,7 @@ def api(path, body):
             raise ValueError("时间格式要像 19:00")
         h, m = t.split(":")
         t = f"{h}:{int(m) - int(m) % 5:02d}"
+        c = core.load_cfg(raw=True)
         c["tiktok_schedule"] = {"enabled": bool(body.get("enabled")), "time": t}
         core.save_cfg(c)
         return {"msg": f"TikTok 定时发布：{'开启，账号当地时间 ' + t if body.get('enabled') else '关闭（发布即公开）'}"}
@@ -190,6 +252,8 @@ def api(path, body):
         core.write_json(publisher.QUEUE_FILE, q)
         return {"msg": "ok"}
     if path == "/api/accounts/save":
+        view_default = core.is_default_topic()
+        c = core.load_cfg(raw=True)
         accs = body.get("accounts", [])
         names = set()
         for a in accs:
@@ -201,9 +265,16 @@ def api(path, body):
             a["daily_limit"] = max(0, int(a.get("daily_limit") or 1))
             a["enabled"] = bool(a.get("enabled"))
             a["backend"] = a.get("backend") or "local"
+            if a.get("preset") and a["preset"] not in core.list_presets():
+                raise ValueError(f"没有这个题材：{a['preset']}")
         c["accounts"] = accs
         if "templates" in body:
-            c["caption_templates"] = [t for t in body["templates"] if t.strip()]
+            tpl = [t for t in body["templates"] if t.strip()]
+            if view_default:
+                c["caption_templates"] = tpl
+            else:      # 其他题材的整句文案存在题材预设里
+                pr = core.load_preset()
+                core.save_preset(core.active_topic(), {**pr, "captions": tpl})
         core.save_cfg(c)
         return {"msg": "账号设置已保存"}
     if path == "/api/task":
@@ -235,7 +306,7 @@ def api(path, body):
     raise ValueError("未知接口")
 
 
-GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info")
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics")
 
 
 class H(BaseHTTPRequestHandler):
@@ -284,7 +355,14 @@ class H(BaseHTTPRequestHandler):
                     return
                 left -= len(chunk)
 
+    def req_topic(self):
+        """面板当前查看的题材存在 cookie 里（缩略图、视频链接也能带上）"""
+        m = re.search(r"(?:^|;\s*)topic=([^;]+)", self.headers.get("Cookie") or "")
+        t = unquote(m.group(1)) if m else ""
+        core.set_topic(t if t in core.list_presets() else None)
+
     def do_GET(self):
+        self.req_topic()
         u = urlsplit(self.path)
         qs = parse_qs(u.query)
         try:
@@ -313,6 +391,7 @@ class H(BaseHTTPRequestHandler):
             self.send(400, {"error": str(e)})
 
     def do_POST(self):
+        self.req_topic()
         u = urlsplit(self.path)
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self.send(403, {"error": "forbidden"})

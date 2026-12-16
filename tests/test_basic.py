@@ -7,6 +7,29 @@ from autopilot import collect, core, editor, materials, browsers  # noqa: E402
 
 
 class T(unittest.TestCase):
+    def test_mix_caption(self):
+        import random
+        from autopilot import pipeline
+        parts = core.load_preset()["caption_parts"]
+        rng = random.Random(0)
+        caps = {pipeline.mix_caption(parts, 3, rng) for _ in range(30)}
+        self.assertGreater(len(caps), 25)                      # 几乎不重复
+        for c in caps:
+            self.assertIn("#minipig", c)
+            self.assertNotIn("kunekune", c)
+            self.assertEqual(len(c.splitlines()[1].split()), 2 + parts["tags_count"])
+
+    def test_topics(self):
+        self.assertRaises(ValueError, core.valid_topic, "../x")
+        core.new_topic("corgi_t", "piglet", "柯基")
+        with core.topic("corgi_t"):
+            cfg = core.load_cfg()
+            self.assertEqual(cfg["preset"], "corgi_t")
+            self.assertIn("topics", str(core.materials_dir(cfg)))
+            self.assertIn("corgi_t", str(materials.index_file()))
+            self.assertRaises(RuntimeError, core.save_cfg, cfg)   # 题材视图不能直接保存
+        self.assertEqual(core.load_cfg()["preset"], "piglet")
+
     def test_config_and_preset(self):
         cfg = core.load_cfg()
         self.assertEqual(cfg["preset"], "piglet")

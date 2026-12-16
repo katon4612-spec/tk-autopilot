@@ -15,12 +15,14 @@ def music_folder(cfg, folder=None):
     v = folder or (cfg.get("variants") or {}).get("music_dir") or "music/变体"
     p = pathlib.Path(v)
     if not p.is_absolute():
-        p = core.DATA / p
+        p = core.tdata() / p
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
-USED = core.DATA / "music_used.json"     # 每首歌配过哪些视频
+def used_file():
+    """每首歌配过哪些视频（按题材分开）"""
+    return core.tdata() / "music_used.json"
 
 
 def songs_in(cfg, folder=None):
@@ -29,7 +31,7 @@ def songs_in(cfg, folder=None):
 
 
 def unused_songs(cfg, folder=None):
-    used = core.read_json(USED, {})
+    used = core.read_json(used_file(), {})
     return [p for p in songs_in(cfg, folder) if not used.get(p.name)]
 
 
@@ -57,7 +59,7 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None, unuse
     songs = songs_in(cfg, folder)
     if not songs:
         raise RuntimeError(f"配乐文件夹里没有音乐：{music_folder(cfg, folder)}")
-    used = core.read_json(USED, {})
+    used = core.read_json(used_file(), {})
     if unused_first:      # 没用过的排前面，用得少的其次
         songs.sort(key=lambda p: len(used.get(p.name) or []))
     if n:
@@ -86,7 +88,7 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None, unuse
         used.setdefault(m["music"], [])
         if src.name not in used[m["music"]]:
             used[m["music"]].append(src.name)
-    core.write_json(USED, used)
+    core.write_json(used_file(), used)
     log(f"生成完成：{len(made)} 条")
     return {"source": src.name, "made": made}
 
@@ -97,7 +99,7 @@ def ensure_music(cfg, need):
     if have >= need:
         return have
     mf = cfg.get("music_fetch") or {}
-    kw = mf.get("keywords") or "happy ukulele, cute, playful, upbeat"
+    kw = core.load_preset(cfg).get("music_keywords") or mf.get("keywords") or "happy ukulele, cute, playful, upbeat"
     want = need - have + int(mf.get("extra", 5))
     log(f"没用过的歌只剩 {have} 首，需要 {need} 首，自动下载 {want} 首（关键词：{kw}）")
     from . import music
@@ -111,7 +113,7 @@ def daily(videos, auto_queue=True):
     cfg = core.load_cfg()
     vc = cfg.get("variants") or {}
     per = int(vc.get("per_account", 1)) or 1
-    accs = [a for a in cfg.get("accounts", []) if a.get("enabled")]
+    accs = core.topic_accounts(cfg)
     total = int(vc.get("per_video") or 0) or max(len(accs) * per, 1)
     keep = vc.get("include_original", True)
     need = total - (1 if keep else 0)
@@ -142,9 +144,9 @@ def queue(source, files, per_account=1, credits=None):
     from . import pipeline, publisher
     cfg = core.load_cfg()
     preset = core.load_preset(cfg)
-    accs = [a for a in cfg.get("accounts", []) if a.get("enabled")]
+    accs = core.topic_accounts(cfg)
     if not accs:
-        raise RuntimeError("没有启用的账号")
+        raise RuntimeError(f"没有绑定题材「{core.active_topic()}」的启用账号")
     count = {a["name"]: 0 for a in accs}
     q = publisher.load_queue()
     for it in q:          # 之前已经放过的同画面版本也算上

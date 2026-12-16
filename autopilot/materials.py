@@ -14,8 +14,13 @@ import numpy as np
 from . import core
 from .core import log
 
-INDEX = core.DATA / "materials_index.json"
-MARKS = core.DATA / "materials.json"
+def index_file():
+    """分析结果和标记按题材分开（默认题材在 data/，其他在 data/topics/<题材>/）"""
+    return core.tdata() / "materials_index.json"
+
+
+def marks_file():
+    return core.tdata() / "materials.json"
 NAME_RE = re.compile(r"^(?:Video by )?(.+?) \[([^\]]+)\](?: (\d+)x(\d+))?")
 EXT = (".mp4", ".mkv", ".webm", ".mov")
 AW, AH, AFPS = 108, 192, 4      # 分析用的小图尺寸和抽帧率
@@ -29,7 +34,7 @@ def parse_name(p):
 
 
 def marks():
-    return core.read_json(MARKS, {})
+    return core.read_json(marks_file(), {})
 
 
 def set_mark(codes, mark, used_in=None, note=None):
@@ -45,14 +50,14 @@ def set_mark(codes, mark, used_in=None, note=None):
             e["note"] = str(note)[:200]
         if not e["mark"] and not e.get("note"):
             m.pop(str(code), None)
-    core.write_json(MARKS, m)
+    core.write_json(marks_file(), m)
 
 
 def scan(cfg=None):
     """列出素材文件夹里的所有视频（不分析）"""
     cfg = cfg or core.load_cfg()
     d = core.materials_dir(cfg)
-    idx = core.read_json(INDEX, {})
+    idx = core.read_json(index_file(), {})
     mk = marks()
     out = []
     for p in d.iterdir():
@@ -88,7 +93,9 @@ def probe(cfg, path):
 
 
 def look_mask(rgb, look):
-    """rgb: (N,H,W,3) uint8 → 每帧目标外观占比"""
+    """rgb: (N,H,W,3) uint8 → 每帧目标外观占比（题材关掉了颜色筛选就全算合格）"""
+    if look.get("enabled") is False:
+        return np.ones(rgb.shape[0], dtype=np.float32)
     x = rgb.astype(np.float32) / 255.0
     r, g, b = x[..., 0], x[..., 1], x[..., 2]
     mx, mn = x.max(-1), x.min(-1)
@@ -133,7 +140,7 @@ def analyze_file(cfg, path, look):
 def analyze(limit=None, only_new=True):
     cfg = core.load_cfg()
     look = core.load_preset(cfg).get("look") or {}
-    idx = core.read_json(INDEX, {})
+    idx = core.read_json(index_file(), {})
     d = core.materials_dir(cfg)
     files = [p for p in sorted(d.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
              if p.is_file() and p.suffix.lower() in EXT]
@@ -150,9 +157,9 @@ def analyze(limit=None, only_new=True):
             idx[p.name] = {"size": p.stat().st_size, "error": str(e)[:200]}
             log(f"  [{i}/{len(todo)}] {p.name[:60]} 分析失败：{e}")
         if i % 20 == 0:
-            core.write_json(INDEX, idx)
+            core.write_json(index_file(), idx)
     # 删掉已不存在的文件
     names = {p.name for p in files}
     idx = {k: v for k, v in idx.items() if k in names}
-    core.write_json(INDEX, idx)
+    core.write_json(index_file(), idx)
     return {"total": len(files), "analyzed": len(todo)}

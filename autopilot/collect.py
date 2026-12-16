@@ -11,10 +11,13 @@ from . import core
 from .core import log
 
 PROFILE = core.DATA / "browser" / "instagram"
-STATE = core.DATA / "collect"
-SEEN = STATE / "seen.json"
-COLLECTED = STATE / "collected.json"
-ROT = STATE / "rotation.json"
+def state_dir():
+    """搜集记录按题材分开：data/collect 或 data/topics/<题材>/collect"""
+    d = core.tdata() / "collect"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 CODE_RE = re.compile(r"/(?:reel|p)/([A-Za-z0-9_-]{6,})/")
 
 
@@ -115,6 +118,8 @@ def parse_post(code, h):
 
 def look_score(img_bytes, look):
     """缩略图里「目标外观」像素占比（默认：粉/白粉色）。只是粗筛，拿不准的交给人或 AI 看"""
+    if look.get("enabled") is False:
+        return 1.0
     from PIL import Image
     im = Image.open(io.BytesIO(img_bytes)).convert("HSV").resize((96, 96))
     lo_s, hi_s = look.get("sat_range", [0.1, 0.55])
@@ -189,11 +194,11 @@ def run(target=None, max_checks=None):
     cc = cfg.get("collect") or {}
     target = target or cc.get("daily_target", 100)
     max_checks = max_checks or cc.get("max_checks", 400)
-    seen = core.read_json(SEEN, {})
-    collected = core.read_json(COLLECTED, {})
+    seen = core.read_json(state_dir() / "seen.json", {})
+    collected = core.read_json(state_dir() / "collected.json", {})
     good_set = {x.lower() for x in preset["collect"].get("good_creators", [])}
     srcs = sources(preset)
-    rot = core.read_json(ROT, {"next": 0})
+    rot = core.read_json(state_dir() / "rotation.json", {"next": 0})
     # 好博主每天都看；其它来源从上次停下的地方轮换
     n_good = len(preset["collect"].get("good_creators", []))
     rest = srcs[n_good:]
@@ -250,9 +255,9 @@ def run(target=None, max_checks=None):
             log(f"遇到限流，立即停止：{e}")
             core.alert("素材搜集", f"Instagram 限流，今天只收到 {len(got)} 条", "warn", toast=False)
         finally:
-            core.write_json(SEEN, seen)
-            core.write_json(COLLECTED, collected)
-            core.write_json(ROT, rot)
+            core.write_json(state_dir() / "seen.json", seen)
+            core.write_json(state_dir() / "collected.json", collected)
+            core.write_json(state_dir() / "rotation.json", rot)
             try:
                 ctx.close()
             except Exception:
@@ -263,13 +268,13 @@ def run(target=None, max_checks=None):
 def save_results(cfg, preset, got, checked, stopped):
     got.sort(key=lambda p: (-(p.get("look", 0) >= preset["collect"].get("min_target_look", 0.1)), -p["likes"]))
     day = core.today()
-    core.write_json(STATE / f"{day}.json", core.read_json(STATE / f"{day}.json", []) + got)
+    core.write_json(state_dir() / f"{day}.json", core.read_json(state_dir() / f"{day}.json", []) + got)
     if got:
         f = core.links_dir(cfg) / f"{day}.txt"
         with open(f, "a", encoding="utf-8", newline="") as fh:
             for p in got:
                 fh.write(p["url"] + "\r\n")
-    rep = core.DATA / "reports"
+    rep = core.tdata() / "reports"
     rep.mkdir(exist_ok=True)
     thr = preset["collect"].get("min_target_look", 0.1)
     lines = [f"# 素材搜集 {day}", "",

@@ -44,7 +44,7 @@ def pick_music(cfg):
 # ---------------- 选素材 ----------------
 def candidates(cfg):
     ec = cfg.get("edit") or {}
-    idx = core.read_json(materials.INDEX, {})
+    idx = core.read_json(materials.index_file(), {})
     mk = materials.marks()
     # 素材来源：trusted = 题材预设里的「好博主」+ 素材库里标了「候选」的（默认，最稳）；all = 所有素材（容易混进有人/有字幕的）
     src = ec.get("source", "trusted")
