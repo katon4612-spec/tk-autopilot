@@ -20,9 +20,9 @@
    ```powershell
    winget install Python.Python.3.12 Git.Git Gyan.FFmpeg
    ```
-2. 下载代码（`<仓库地址>` 换成实际地址）：
+2. 下载代码：
    ```powershell
-   git clone <仓库地址> tk-autopilot
+   git clone https://github.com/katon4612-spec/tk-autopilot.git
    ```
 3. 进文件夹，双击 **`install.cmd`**（建虚拟环境、装依赖和浏览器内核、检查 ffmpeg）。
 4. 双击 **`启动面板.cmd`**，浏览器打开 http://127.0.0.1:8767 。
