@@ -84,7 +84,8 @@ def settings_view(cfg):
                       "music_dir": str(core.music_dir(cfg)), "links_dir": str(core.links_dir(cfg))},
             "raw_paths": cfg.get("paths") or {}, "collect": cfg.get("collect") or {}, "edit": cfg.get("edit") or {},
             "pipeline": cfg.get("pipeline") or {}, "tkfarm_dir": cfg.get("tkfarm_dir", ""), "data_dir": str(core.DATA),
-            "rules": preset.get("rules") or []}
+            "rules": preset.get("rules") or [], "variants": cfg.get("variants") or {},
+            "music_fetch": cfg.get("music_fetch") or {}}
 
 
 def last_report():
@@ -111,7 +112,7 @@ def api(path, body):
                 "last_links": links[-1].name if links else "", "ig_login": (core.DATA / "browser" / "instagram").exists(),
                 "report": last_report(), "settings": settings_view(c), "schedule": scheduler.state()}
     if path == "/api/settings/save":
-        for k in ("collect", "edit", "pipeline", "paths"):
+        for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch"):
             if isinstance(body.get(k), dict):
                 c[k] = {**(c.get(k) or {}), **body[k]}
         if body.get("preset"):

@@ -789,8 +789,8 @@ $('#hFlow').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if
 $('#hDaily').onclick=()=>{const st=((OV&&OV.settings.pipeline)||{}).steps||[];if(confirm(`按设置跑一遍流水线：\n${st.join(' → ')}\n\n${((OV&&OV.settings.pipeline)||{}).auto_publish_live?'⚠ 最后会正式发布':'发布步骤只演练'}`))task(['daily'],'一键跑全流程')};
 
 // ---------------- 设置 ----------------
-const STEPN={collect:'搜集',download:'下载',analyze:'分析',make:'剪辑',queue:'进队列',publish:'发布'};
-function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{};
+const STEPN={collect:'搜集',download:'下载',analyze:'分析',make:'剪辑',variants:'配乐裂变',queue:'进队列',publish:'发布'};
+function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];
   $('#setForm').innerHTML=`
@@ -812,6 +812,13 @@ function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.
     <div class="fi"><label>流水线步骤</label><div><div class="row">${Object.keys(STEPN).map(k=>`<label class="chip" style="gap:6px;cursor:pointer"><input type="checkbox" data-step="${k}" ${steps.includes(k)?'checked':''}>${STEPN[k]}</label>`).join('')}</div>
       <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sAutoQ" ${p.auto_queue!==false?'checked':''}>成片自动进队列（按账号轮流分配、自动配文案）</label>
         <label style="display:flex;gap:6px;align-items:center;color:var(--bad)"><input type="checkbox" id="sLive" ${p.auto_publish_live?'checked':''}>自动正式发布（不勾只演练）</label></div></div></div>
+    <div class="fi"><label>配乐裂变</label><div>每个账号最多 <input class="f" id="sVPer" type="number" min="1" max="5" value="${vc.per_account||1}" style="width:80px"> 条同画面版本
+      <div class="help">勾了「配乐裂变」步骤后，每条新成片按启用的账号数生成不同配乐的版本，每个账号分到一条（原曲版也算一条）。建议保持 1：同一账号发多条同画面视频容易被判为重复内容。</div>
+      <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVOrig" ${vc.include_original!==false?'checked':''}>原曲版也发（算一个版本）</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVFetch" ${vc.auto_fetch!==false?'checked':''}>没用过的歌不够时自动下载</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVCc0" ${mf.cc0_only?'checked':''}>只下载 CC0（不用署名）</label></div>
+      <div class="row" style="margin-top:8px;align-items:center"><span class="sub">下载关键词</span><input class="f" id="sVKw" style="flex:1" value="${esc(mf.keywords||'happy ukulele, cute, playful, upbeat')}"></div>
+      <div class="help">从 Openverse 免版权曲库下载（只要允许商用和改编的授权），用英文关键词，逗号分隔。需要署名的歌会自动在文案末尾加署名。</div></div></div>
     <div class="fi"><label>文件夹</label><div>
       ${[['materials_dir','素材'],['output_dir','成片'],['music_dir','配乐'],['links_dir','链接']].map(([k,l])=>`<div class="row" style="margin-bottom:6px;align-items:center"><span class="sub" style="width:40px">${l}</span><input class="f" data-path="${k}" style="flex:1" value="${esc(rp[k]||'')}" placeholder="${esc(s.paths[k])}"></div>`).join('')}
       <div class="help">留空就用数据目录下的默认文件夹。已有素材可以直接填原来的文件夹。</div></div></div>
@@ -822,6 +829,8 @@ function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.
     await post('/api/settings/save',{preset:$('#sPreset').value,tkfarm_dir:$('#sFarm').value,paths,
       collect:{daily_target:+$('#sTarget').value,max_checks:+$('#sMax').value},
       edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
+      variants:{per_account:+$('#sVPer').value||1,include_original:$('#sVOrig').checked,auto_fetch:$('#sVFetch').checked},
+      music_fetch:{keywords:$('#sVKw').value.trim(),cc0_only:$('#sVCc0').checked},
       pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
 
 go('home');refresh().then(()=>{renderQueue();renderAccs();renderTpls();fillAccSelects();renderHome()});loadSched();get('/api/videos').then(v=>{V=v;$('#nLib').textContent=v.length});

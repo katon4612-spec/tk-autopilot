@@ -75,6 +75,10 @@ def run(only=None):
                 elif step == "make":
                     from . import editor
                     made = editor.run().get("made", [])
+                elif step == "variants" and made:
+                    from . import variants
+                    done = variants.daily(made, pc.get("auto_queue", True) and "queue" in steps)
+                    made = [f for f in made if f not in done]      # 已经按版本入队的原片，「进队列」步骤不再重复放
                 elif step == "queue" and pc.get("auto_queue", True) and made:
                     queue_new(cfg, preset, made)
             except SystemExit:

@@ -90,7 +90,7 @@ def main(argv=None):
     p.add_argument("--item")
 
     p = sub.add_parser("daily", help="跑一遍每日流水线（计划任务用的就是它）")
-    p.add_argument("--steps", help="只跑这些步骤，逗号分隔：collect,download,analyze,make,queue,publish")
+    p.add_argument("--steps", help="只跑这些步骤，逗号分隔：collect,download,analyze,make,variants,queue,publish")
 
     p = sub.add_parser("schedule", help="设置每天自动运行：schedule 09:00 / schedule off")
     p.add_argument("time")

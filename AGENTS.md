@@ -28,7 +28,7 @@ Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根�
 | `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
 | `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |
 | `publish [--live] [--account A] [--item ID]` | 发布；**不加 --live 只演练**（停在发布按钮前） |
-| `daily [--steps collect,download,...]` | 跑一遍每日流水线 |
+| `daily [--steps collect,download,...]` | 跑一遍每日流水线（步骤：collect, download, analyze, make, variants, queue, publish）。`variants` 步骤：每条新成片按启用账号数 × `variants.per_account` 生成配乐版本（原曲版算一个），没用过的歌不够时按 `music_fetch.keywords` 自动下载，用过的歌记在 data/music_used.json |
 
 ## 你比程序做得好的地方（推荐的智能体工作流）
 程序挑素材只看颜色、清晰度和运动量，**看不出画面里有没有人、手、字幕、张嘴打哈欠、AI 画面**。这正是你该补的：

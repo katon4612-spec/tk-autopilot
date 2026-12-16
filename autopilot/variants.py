@@ -20,6 +20,19 @@ def music_folder(cfg, folder=None):
     return p
 
 
+USED = core.DATA / "music_used.json"     # 每首歌配过哪些视频
+
+
+def songs_in(cfg, folder=None):
+    mdir = music_folder(cfg, folder)
+    return sorted(p for p in mdir.iterdir() if p.suffix.lower() in editor.AUDIO_EXT)
+
+
+def unused_songs(cfg, folder=None):
+    used = core.read_json(USED, {})
+    return [p for p in songs_in(cfg, folder) if not used.get(p.name)]
+
+
 def duration(cfg, path):
     r = core.run([core.tool(cfg, "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of",
                   "default=nw=1:nk=1", str(path)], text=True, encoding="utf-8", errors="replace")
@@ -29,7 +42,7 @@ def duration(cfg, path):
         raise RuntimeError(f"读不出时长：{path.name}")
 
 
-def make(video, n=None, folder=None, intro=None, fade=None, loudness=None):
+def make(video, n=None, folder=None, intro=None, fade=None, loudness=None, unused_first=False):
     cfg = core.load_cfg()
     vc = cfg.get("variants") or {}
     intro = vc.get("skip_intro", 0) if intro is None else intro
@@ -41,10 +54,12 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None):
         src = out_dir / video
     if not src.exists():
         raise RuntimeError(f"找不到视频：{src}")
-    mdir = music_folder(cfg, folder)
-    songs = sorted(p for p in mdir.iterdir() if p.suffix.lower() in editor.AUDIO_EXT)
+    songs = songs_in(cfg, folder)
     if not songs:
-        raise RuntimeError(f"配乐文件夹里没有音乐：{mdir}")
+        raise RuntimeError(f"配乐文件夹里没有音乐：{music_folder(cfg, folder)}")
+    used = core.read_json(USED, {})
+    if unused_first:      # 没用过的排前面，用得少的其次
+        songs.sort(key=lambda p: len(used.get(p.name) or []))
     if n:
         songs = songs[:n]
     from . import music
@@ -67,8 +82,58 @@ def make(video, n=None, folder=None, intro=None, fade=None, loudness=None):
         made.append({"file": out.name, "music": song.name, "credit": music.credit_line(credits.get(song.name))})
         log(f"  [{i}/{len(songs)}] {out.name} ← {song.name}")
     core.write_json(editor.PLANS / f"{src.stem}_配乐裂变.json", {"source": src.name, "variants": made})
+    for m in made:
+        used.setdefault(m["music"], [])
+        if src.name not in used[m["music"]]:
+            used[m["music"]].append(src.name)
+    core.write_json(USED, used)
     log(f"生成完成：{len(made)} 条")
     return {"source": src.name, "made": made}
+
+
+def ensure_music(cfg, need):
+    """没用过的歌少于 need 首时，按设置里的关键词从免版权曲库补下载。"""
+    have = len(unused_songs(cfg))
+    if have >= need:
+        return have
+    mf = cfg.get("music_fetch") or {}
+    kw = mf.get("keywords") or "happy ukulele, cute, playful, upbeat"
+    want = need - have + int(mf.get("extra", 5))
+    log(f"没用过的歌只剩 {have} 首，需要 {need} 首，自动下载 {want} 首（关键词：{kw}）")
+    from . import music
+    music.fetch(kw, want, cc0_only=bool(mf.get("cc0_only")))
+    return len(unused_songs(cfg))
+
+
+def daily(videos, auto_queue=True):
+    """每日流水线的「配乐裂变」步骤：每条新成片按账号数生成配乐版本并入队。
+    原片（原曲）算其中一个版本；每个账号最多 per_account 条同画面。返回已经处理（入队）的原片。"""
+    cfg = core.load_cfg()
+    vc = cfg.get("variants") or {}
+    per = int(vc.get("per_account", 1)) or 1
+    accs = [a for a in cfg.get("accounts", []) if a.get("enabled")]
+    total = int(vc.get("per_video") or 0) or max(len(accs) * per, 1)
+    keep = vc.get("include_original", True)
+    need = total - (1 if keep else 0)
+    done = []
+    for v in videos:
+        files, credits = ([v] if keep else []), {}
+        if need > 0:
+            if vc.get("auto_fetch", True):
+                try:
+                    ensure_music(cfg, need)
+                except Exception as e:
+                    log(f"自动下载音乐失败：{e}")
+            if not unused_songs(cfg):
+                log("没有没用过的歌了，这条只用原曲")
+            else:
+                r = make(v, need, unused_first=True)
+                files += [m["file"] for m in r["made"]]
+                credits = {m["file"]: m["credit"] for m in r["made"] if m.get("credit")}
+        if auto_queue and accs and files:
+            queue(v, files, per, credits)
+            done.append(v)
+    return done
 
 
 def queue(source, files, per_account=1, credits=None):
@@ -91,7 +156,8 @@ def queue(source, files, per_account=1, credits=None):
         if not room:
             skipped += 1
             continue
-        acc = min(room, key=lambda a: count[a["name"]])
+        load = {a["name"]: sum(1 for it in publisher.load_queue() if it.get("account") == a["name"]) for a in room}
+        acc = min(room, key=lambda a: (count[a["name"]], load[a["name"]]))   # 同画面少的优先，再看谁队列短
         cap, pin = pipeline.caption_for(cfg, preset, acc["name"], k)
         line = (credits or {}).get(f)
         if line:   # CC BY 授权要求署名
