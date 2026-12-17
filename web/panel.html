@@ -368,7 +368,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     <div class="card">
       <div class="toolbar"><button class="btn pri" id="ipAdd">＋ 批量添加</button><button class="btn line" id="ipCheckAll">全部检测</button>
         <span class="sp"></span><span class="sub">一个账号固定用一条线路，国家和账号地区一致；内置浏览器类型的账号在「账号管理」→ 编辑里选 IP</span></div>
-      <table><thead><tr><th>名称</th><th>地址</th><th>出口 IP</th><th>地区</th><th>类型</th><th style="width:80px">延迟</th><th>谁在用</th><th style="width:170px">操作</th></tr></thead><tbody id="ipBody"></tbody></table>
+      <table><thead><tr><th>名称</th><th>地址</th><th>出口 IP</th><th>地区</th><th style="width:90px">延迟</th><th>谁在用</th><th style="width:170px">操作</th></tr></thead><tbody id="ipBody"></tbody></table>
       <div class="foot"><span class="sub" id="ipFoot"></span></div>
     </div>
   </section>
@@ -787,7 +787,7 @@ $('#accNew').onclick=()=>editAcc(-1);
 async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',proxy_id:'',profile:'',daily_limit:1,enabled:true};const b=a.backend||'local';
   const pxSel=a.proxy_id?a.proxy_id:a.proxy?'__manual':'';
   const ipOpts=IPS.map(x=>{const others=x.used_by.filter(n=>n!==a.name),c=x.check||{};
-    return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${c.hosting?'　机房':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
+    return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
   const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
   openDrawer(i>=0?'编辑账号':'新建账号',`
     <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
@@ -934,14 +934,13 @@ async function loadIps(quiet){IPS=(await get('/api/proxies')).items||[];IPS_OK=t
 function renderIps(){
   $('#ipBody').innerHTML=IPS.map(x=>{const c=x.check||{};
     const st=c.ok===undefined?'<span class="sub">未检测</span>':c.ok?`<span style="color:#16a34a">${c.ms} ms</span>`:`<span style="color:var(--bad)" title="${esc(c.error||'')}">不通</span>`;
-    const typ=c.ok?(c.hosting?'<span class="chip" style="color:#ad6800;background:#fff7e6;border-color:#ffd591" title="ip-api 判断为机房/服务器 IP">机房</span>':'<span class="chip" style="color:#16a34a;background:#e7f8ee;border-color:#b7ebc6">家宽/移动</span>'):'';
     return `<tr data-id="${x.id}"><td><b style="font-weight:500">${esc(x.name)}</b>${x.note?`<div class="sub">${esc(x.note)}</div>`:''}</td>
       <td class="sub">${esc(x.addr)}${x.warn?`<div style="color:#ad6800">⚠ ${esc(x.warn)}</div>`:''}</td>
       <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}</td>
-      <td>${typ}${c.via_front?` <span class="chip" title="${esc(c.note||'经前置中转')}">经前置</span>`:''}</td><td>${st}</td>
+      <td>${st}${c.via_front?`<div><span class="chip" title="${esc(c.note||'经前置中转')}">经前置</span></div>`:''}</td>
       <td>${x.used_by.length?esc(x.used_by.join('、'))+(x.used_by.length>1?' <span style="color:#ad6800" title="同一条线路给多个账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'}</td>
       <td class="op"><button class="link" data-ip="check">检测</button><button class="link" data-ip="edit">编辑</button><button class="link red" data-ip="del">删除</button></td></tr>`}).join('')
-    ||'<tr><td colspan="8"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
+    ||'<tr><td colspan="7"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
   const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length).length} 条`}
 function ipAddDlg(){openDrawer('批量添加 IP',`
   <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\nvless://…　hy2://…　vmess://…　trojan://…　ss://…　tuic://…\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>

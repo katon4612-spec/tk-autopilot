@@ -2,7 +2,7 @@
 
 - 支持的写法（一行一条）：socks5://用户名:密码@IP:端口、http://IP:端口、IP:端口:用户名:密码、IP:端口，
   以及节点分享链接 vless:// vmess:// trojan:// ss:// hysteria2:// hy2:// tuic://（本机用 sing-box 内核转成代理端口）
-- 检测：经代理访问 ip-api.com，看能不能通、出口 IP、国家/城市、运营商、是不是机房 IP、延迟
+- 检测：经代理访问 ip-api.com，看能不能通、出口 IP、国家/城市、运营商、延迟
 - 一个账号固定用一条线路；同一条线路给多个账号用时面板会提醒
 数据存在 data/proxies.json（不进 git）。只给「内置浏览器」类型的账号用；tk-farm / Hubstudio 的代理在各自软件里管。
 """
