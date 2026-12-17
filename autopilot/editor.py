@@ -44,7 +44,44 @@ def pick_music(cfg):
             return p
         log(f"  找不到配乐 {want}")
     files = sorted(p for p in d.iterdir() if p.suffix.lower() in AUDIO_EXT)
-    return files[0] if files else None
+    if files:
+        return files[0]
+    return free_music(cfg)
+
+
+def free_music(cfg, min_len=16):
+    """题材自己的配乐文件夹是空的：从下载好的免版权曲库里随机挑一首 CC0/公有领域的（不用署名）；
+    一首都没有就按题材的配乐关键词自动下载几首。（CC BY 的歌要署名，只在配乐裂变里用，那里会自动加署名）"""
+    from . import music, variants
+    credits = music.load_credits(cfg)
+
+    def ok_songs():
+        out = []
+        for p in variants.songs_in(cfg):
+            if (credits.get(p.name) or {}).get("license") in music.NEED_CREDIT:
+                continue
+            try:
+                if variants.duration(cfg, p) >= min_len:
+                    out.append(p)
+            except RuntimeError:
+                pass
+        return out
+
+    songs = ok_songs()
+    if not songs and (cfg.get("variants") or {}).get("auto_fetch", True):
+        kw = core.load_preset(cfg).get("music_keywords") or (cfg.get("music_fetch") or {}).get("keywords") or "upbeat"
+        log(f"  配乐文件夹是空的，自动下载 5 首免版权音乐（CC0，关键词：{kw}）")
+        try:
+            music.fetch(kw, 5, cc0_only=True)
+            credits = music.load_credits(cfg)
+            songs = ok_songs()
+        except Exception as e:
+            log(f"  自动下载音乐失败：{e}")
+    if songs:
+        p = random.choice(songs)
+        log(f"  配乐：{p.name}（免版权曲库随机挑的；想固定用某首歌，放进 {core.music_dir(cfg)}）")
+        return p
+    return None
 
 
 # ---------------- 选素材 ----------------

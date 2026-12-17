@@ -37,8 +37,11 @@ def run():
     except Exception as e:
         line(False, "题材预设", str(e))
     music = [p for p in core.music_dir(cfg).iterdir() if p.suffix.lower() in (".m4a", ".mp3", ".wav", ".aac", ".flac")]
-    line(bool(music), f"配乐：{music[0].name if music else '没有'}（{core.music_dir(cfg)}）", "把配乐文件放进这个文件夹，否则成片没有声音")
+    if music:
+        line(True, f"配乐：{music[0].name}（{core.music_dir(cfg)}）")
+    else:
+        print(f"[提示] 配乐：没放固定配乐，剪辑时自动用免版权曲库的歌（想固定用某首歌，放进 {core.music_dir(cfg)}）")
     line(bool(cfg.get("accounts")), f"账号：{len(cfg.get('accounts', []))} 个", "在面板「账号管理」里新建账号并登录")
     print(f"\n数据目录：{core.DATA}")
-    print("全部正常" if ok else "有缺项，按上面的提示处理（缺配乐/账号不影响其它功能）")
+    print("全部正常" if ok else "有缺项，按上面的提示处理（缺账号不影响剪辑等其它功能）")
     return ok
