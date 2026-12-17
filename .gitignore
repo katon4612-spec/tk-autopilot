@@ -12,3 +12,4 @@ __pycache__/
 *.wav
 cookies*.txt
 .env
+tools/

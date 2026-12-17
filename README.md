@@ -18,7 +18,14 @@
 | 文案裂变 | 开头一句 × 表情 × 结尾问题 × 随机标签，随机组合（小猪题材约 18 万种），和整句文案按比例混用，最近 50 条用过的不再用；题材页可以预览 |
 | 自动化 | Windows 计划任务每天跑一遍流水线；失败或队列快空时弹通知 |
 
-## 安装（Windows）
+## 一键安装（推荐，Win10/Win11）
+开始菜单搜「PowerShell」打开，粘贴下面一行回车。默认装到 `D:\tk-autopilot`（没有 D 盘装到用户目录），缺的 Python、Git、ffmpeg 会自动装，装完桌面会有「TK Autopilot」快捷方式。已经装过再运行一次就是更新。
+```powershell
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; irm https://raw.githubusercontent.com/katon4612-spec/tk-autopilot/main/setup.ps1 | iex
+```
+想装到别的位置：先运行 `$env:TK_DIR='E:\tk-autopilot'`，再运行上面那行。
+
+## 手动安装（Windows）
 1. 装 Python 3.10+ 和 Git（没有的话）：
    ```powershell
    winget install Python.Python.3.12 Git.Git Gyan.FFmpeg
