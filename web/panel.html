@@ -798,7 +798,7 @@ $('#accBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[d
   if(act==='check'){if(a.backend==='tkfarm'&&!a.profile)return toast('先编辑账号，绑定一个 tk-farm 环境',1);await post('/api/check',{name:a.name});refresh();go('log')}
 });
 $('#accNew').onclick=()=>editAcc(-1);
-async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',proxy_id:'',profile:'',daily_limit:1,enabled:true};const b=a.backend||'local';
+async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',proxy_id:'',profile:'',daily_limit:1,enabled:true,preset:TP.current&&TP.current!==TP.default?TP.current:''};const b=a.backend||'local';
   const pxSel=a.proxy_id?a.proxy_id:a.proxy?'__manual':'';
   const ipOpts=IPS.map(x=>{const others=x.used_by.filter(n=>n!==a.name),c=x.check||{};
     return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
@@ -807,8 +807,9 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
     <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
     <div class="fi"><label>浏览器环境</label><select class="f" id="aBackend" style="width:100%">
       <option value="local" ${b==='local'?'selected':''}>内置浏览器（推荐，不用装别的软件）</option>
-      <option value="tkfarm" ${b==='tkfarm'?'selected':''}>tk-farm（自建环境管理器）</option>
-      <option value="hubstudio" ${b==='hubstudio'?'selected':''}>Hubstudio（需付费 API）</option></select></div>
+      ${S.envs.length||b==='tkfarm'?`<option value="tkfarm" ${b==='tkfarm'?'selected':''}>tk-farm（自建环境管理器）</option>`:''}
+      ${b==='hubstudio'?`<option value="hubstudio" selected>Hubstudio（需付费 API）</option>`:''}</select>
+      <div class="help">用「内置浏览器」就行：每个账号一个独立的浏览器，配上 IP 库里的线路。${S.envs.length?'':'（tk-farm 是另一台电脑上的环境管理器，这台没装，所以不显示）'}</div></div>
     <div class="fi" id="aLocal"><label>代理 IP</label><select class="f" id="aPxSel" style="width:100%"><option value="">直连（不用代理）</option>${ipOpts}<option value="__manual" ${pxSel==='__manual'?'selected':''}>手动填写…</option></select>
       ${IPS.length?'':'<div class="help">IP 库还是空的：先到左边「IP 库」批量添加，或者选「手动填写」。</div>'}
       <input class="f" id="aProxy" style="width:100%;margin-top:8px" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
