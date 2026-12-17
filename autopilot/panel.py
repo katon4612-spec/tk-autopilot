@@ -355,6 +355,39 @@ class H(BaseHTTPRequestHandler):
                     return
                 left -= len(chunk)
 
+    def upload(self, q):
+        """素材库拖放上传：请求体就是视频文件本身，放进当前题材的素材文件夹（填了款名就放进同名子文件夹，再自动整理）"""
+        name = materials.SAFE_RE.sub("_", pathlib.Path((q.get("name") or [""])[0]).name).strip()
+        group = re.sub(r"^[._\s]+", "", materials.SAFE_RE.sub("_", (q.get("group") or [""])[0])).strip()   # 以 . _ 开头的文件夹不会被整理
+        if not name or pathlib.Path(name).suffix.lower() not in materials.EXT:
+            raise ValueError(f"只能上传视频文件（{' '.join(materials.EXT)}）：{name}")
+        d = core.materials_dir(core.load_cfg())
+        if group:
+            d = d / group
+            d.mkdir(parents=True, exist_ok=True)
+        dest = d / name
+        k = 2
+        while dest.exists():
+            dest = d / f"{pathlib.Path(name).stem}_{k}{pathlib.Path(name).suffix}"
+            k += 1
+        left = int(self.headers.get("Content-Length") or 0)
+        tmp = dest.with_name(dest.name + ".part")
+        try:
+            with open(tmp, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise ValueError("上传中断")
+                    f.write(chunk)
+                    left -= len(chunk)
+            tmp.replace(dest)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        if group:
+            materials.import_folders(core.materials_dir(core.load_cfg()))
+        return {"msg": "ok", "file": dest.name}
+
     def req_topic(self):
         """面板当前查看的题材存在 cookie 里（缩略图、视频链接也能带上）"""
         m = re.search(r"(?:^|;\s*)topic=([^;]+)", self.headers.get("Cookie") or "")
@@ -395,6 +428,12 @@ class H(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self.send(403, {"error": "forbidden"})
+        if u.path == "/api/materials/upload":
+            try:
+                self.send(200, self.upload(parse_qs(u.query)))
+            except Exception as e:
+                self.send(400, {"error": str(e)})
+            return
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}")
