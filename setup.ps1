@@ -76,9 +76,9 @@ if (Has git) { Ok "Git 已就绪" } else { Warn "没有 Git，改用压缩包下
 # ---------- 3. 代码 ----------
 Step "3/6 下载代码到 $Dir"
 if (Test-Path (Join-Path $Dir ".git")) {
-    if (Has git) { git -C $Dir pull --ff-only 2>&1 | Out-Host; Ok "已更新到最新" }
+    if (Has git) { cmd /c "git -C `"$Dir`" pull --ff-only -q 2>&1" | Out-Host; Ok "已更新到最新" }
 } elseif ((Has git) -and -not (Test-Path $Dir)) {
-    git clone -q "$Repo.git" $Dir 2>&1 | Out-Host
+    cmd /c "git clone -q $Repo.git `"$Dir`" 2>&1" | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "git clone 失败，检查网络能不能打开 github.com" }
     Ok "代码已下载"
 } else {
@@ -124,7 +124,13 @@ if (Has ffmpeg) {
     $fexe = Get-ChildItem $fdir -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $fexe) {
         $zip = Join-Path $Tmp "ffmpeg.zip"
-        Get-File "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" $zip
+        $got = $false
+        foreach ($u in @("https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip",
+                         "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+                         "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip")) {
+            try { Get-File $u $zip; $got = $true; break } catch { Warn "这个地址下载失败，换下一个：$($_.Exception.InnerException.Message)" }
+        }
+        if (-not $got) { throw "ffmpeg 几个下载地址都失败了，检查网络后重新运行" }
         Expand-Archive $zip $fdir -Force -ErrorAction Stop
         $fexe = Get-ChildItem $fdir -Recurse -Filter ffmpeg.exe | Select-Object -First 1
     }
