@@ -155,6 +155,8 @@ $oldEnc = [Console]::OutputEncoding
 [Console]::OutputEncoding = $oldEnc
 if (-not $Test) {
     $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "TK Autopilot.lnk"
+    $pub = Join-Path $env:PUBLIC "Desktop\TK Autopilot.lnk"
+    if ((Test-Path $pub) -and -not (Test-Path $lnk)) { $lnk = $pub }      # 已经有公共桌面的快捷方式，就更新那个，不再多建一个
     $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
     $s.TargetPath = Join-Path $Dir ".venv\Scripts\pythonw.exe"
     $s.Arguments = "-m autopilot panel"
