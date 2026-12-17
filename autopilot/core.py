@@ -107,7 +107,7 @@ def topic_accounts(cfg, enabled=True):
 # ---------------- 配置 ----------------
 def load_cfg(raw=False):
     """data/config.json 叠在 config.example.json 上面：新版本加的配置项会自动带默认值。
-    当前题材不是默认题材时：preset 换成该题材，素材/链接文件夹换成该题材自己的，文案模板页的模板不套用。"""
+    当前题材不是默认题材时：preset 换成该题材，素材/链接/配乐文件夹换成该题材自己的，文案模板页的模板不套用。"""
     base = read_json(ROOT / "config.example.json", {})
     if not CFG_FILE.exists():
         DATA.mkdir(parents=True, exist_ok=True)
@@ -118,7 +118,8 @@ def load_cfg(raw=False):
     if t and t != cfg["default_preset"]:
         cfg["preset"] = t
         cfg["paths"] = {**(cfg.get("paths") or {}), "materials_dir": str(DATA / "topics" / t / "materials"),
-                        "links_dir": str(DATA / "topics" / t / "links")}
+                        "links_dir": str(DATA / "topics" / t / "links"),
+                        "music_dir": str(DATA / "topics" / t / "music")}
         cfg["caption_templates"], cfg["pinned_comments"] = [], []
         cfg["_topic_view"] = True
     return cfg

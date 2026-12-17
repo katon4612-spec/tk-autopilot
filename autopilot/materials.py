@@ -7,7 +7,7 @@
 - cuts    原片里的转场位置（运动量突然跳很高），选镜头时避开，保证一个镜头是一个完整动作
 结果缓存在 data/materials_index.json，素材文件没变就不重算。
 """
-import re, subprocess
+import re, shutil, subprocess
 
 import numpy as np
 
@@ -53,10 +53,42 @@ def set_mark(codes, mark, used_in=None, note=None):
     core.write_json(marks_file(), m)
 
 
+SAFE_RE = re.compile(r'[\[\]<>:"/\\|?*]+')
+
+
+def import_folders(d):
+    """自己拍的素材可以按款（或场景）建子文件夹放：materials/黑色夹克/IMG_001.mp4。
+    这里把它们挪到素材文件夹根目录，改名成「黑色夹克 [黑色夹克_IMG_001].mp4」，
+    这样文件夹名就是素材的「博主」，剪辑时同一条视频只用同一个款的素材。"""
+    moved = 0
+    for sub in d.iterdir():
+        if not sub.is_dir() or sub.name.startswith((".", "_")):
+            continue
+        group = SAFE_RE.sub("_", sub.name).strip() or "未命名"
+        for f in sorted(sub.rglob("*")):
+            if not f.is_file() or f.suffix.lower() not in EXT:
+                continue
+            stem = SAFE_RE.sub("_", f.stem).strip()
+            dest = d / f"{group} [{group}_{stem}]{f.suffix.lower()}"
+            k = 2
+            while dest.exists():
+                dest = d / f"{group} [{group}_{stem}_{k}]{f.suffix.lower()}"
+                k += 1
+            try:
+                shutil.move(str(f), str(dest))
+                moved += 1
+            except OSError as e:
+                log(f"  整理素材失败 {f}：{e}")
+    if moved:
+        log(f"按文件夹整理了 {moved} 个素材（文件夹名 = 款名/分组）")
+    return moved
+
+
 def scan(cfg=None):
     """列出素材文件夹里的所有视频（不分析）"""
     cfg = cfg or core.load_cfg()
     d = core.materials_dir(cfg)
+    import_folders(d)
     idx = core.read_json(index_file(), {})
     mk = marks()
     out = []
@@ -142,6 +174,7 @@ def analyze(limit=None, only_new=True):
     look = core.load_preset(cfg).get("look") or {}
     idx = core.read_json(index_file(), {})
     d = core.materials_dir(cfg)
+    import_folders(d)
     files = [p for p in sorted(d.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
              if p.is_file() and p.suffix.lower() in EXT]
     todo = [p for p in files if not only_new or (idx.get(p.name) or {}).get("size") != p.stat().st_size]

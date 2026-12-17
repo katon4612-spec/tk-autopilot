@@ -11,6 +11,7 @@
    除默认题材外，每个题材的素材/链接/分析索引/标记/搜集记录/裂变配乐都在 `data/topics/<题材>/`；成片、队列、账号共用。
    针对某个题材操作要加全局参数：`python -m autopilot --topic corgi materials`、`--topic corgi make`。`daily` 不加就按账号绑定的题材全部跑。
    **`rules` 里的每一条都是用户明确提过的要求，必须遵守。**
+   自己拍素材的题材（如 `menswear`）：预设里 `skip_steps` 跳过搜集/下载，`edit` 覆盖剪辑设置（全部素材可用、允许重复用、随机挑选）；素材按款放子文件夹，程序自动改名成「款名 [款名_文件名]」，款名就是分组。
 
 Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根目录运行 `python -m autopilot ...`。
 

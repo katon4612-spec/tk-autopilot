@@ -101,7 +101,10 @@ def run_topic(steps, pc):
     cfg = core.load_cfg()
     preset = core.load_preset(cfg)
     made = []
+    skip = set(preset.get("skip_steps") or [])       # 比如自己拍素材的题材不需要搜集、下载
     for step in steps:
+        if step in skip:
+            continue
         try:
             if step == "collect":
                 from . import collect

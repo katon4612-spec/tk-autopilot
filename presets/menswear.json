@@ -1,0 +1,100 @@
+{
+  "name": "menswear",
+  "title": "男装实拍卡点",
+  "file_prefix": "TK_男装_",
+  "skip_steps": ["collect", "download"],
+  "collect": {
+    "platform": "own",
+    "good_creators": [],
+    "keywords": [],
+    "blacklist": []
+  },
+  "look": {
+    "enabled": false,
+    "description": "自己拍的产品实拍，不按颜色筛选"
+  },
+  "edit": {
+    "template": "outfit6",
+    "source": "all",
+    "min_pink": 0,
+    "same_author": true,
+    "allow_reuse": true,
+    "jitter": 0.3
+  },
+  "templates": {
+    "outfit6": {
+      "title": "15 秒 6 镜头穿搭卡点",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "cuts": [0, 2.0, 4.5, 7.0, 9.5, 12.0, 15.0],
+      "fade_out": 0.6,
+      "slots": [
+        {"role": "hook",   "note": "开头：走向镜头、甩外套、整体上身，动作最大", "motion": "high",  "speed": 1.0},
+        {"role": "turn",   "note": "转身展示版型、侧面背面",                  "motion": "low",   "speed": 1.0},
+        {"role": "detail", "note": "面料/走线/logo/拉链特写，几乎不动",        "motion": "still", "speed": 1.0},
+        {"role": "move",   "note": "走动、插兜、抬手，看上身效果",            "motion": "high",  "speed": 1.0},
+        {"role": "style",  "note": "换角度/搭配展示",                        "motion": "low",   "speed": 1.0},
+        {"role": "ending", "note": "收尾：站定、看镜头、定格",                 "motion": "still", "speed": 1.0}
+      ],
+      "effects": {
+        "zoom": 1.0,
+        "ghost_opacity": 0,
+        "saturation": 1.03,
+        "contrast": 1.03,
+        "brightness": 0.01,
+        "sharpen": 0.4
+      }
+    }
+  },
+  "captions": [
+    "Fit check {n} 🔥 Would you wear this?\n#mensfashion #menswear #ootd #outfitideas #streetwear",
+    "The jacket that goes with everything 🧥 Which color would you pick?\n#mensfashion #menswear #ootd #mensstyle #outfitinspo",
+    "Clean, simple, everyday 👌 Rate this fit 1-10\n#menswear #mensfashion #ootd #mensoutfit #styletips",
+    "Upgrade your daily fit in 15 seconds ⚡ Yes or no?\n#mensfashion #menswear #outfitideas #ootd #fashiontiktok"
+  ],
+  "caption_parts": {
+    "openers": [
+      "Fit check {n}",
+      "The jacket that goes with everything",
+      "Clean, simple, everyday",
+      "Upgrade your daily fit",
+      "One piece, endless outfits",
+      "New drop just landed",
+      "Built for everyday wear",
+      "Details make the fit",
+      "Your new go-to outfit",
+      "Minimal fit, maximum style",
+      "Weekend fit, sorted",
+      "Easy fits for busy days",
+      "This fabric though",
+      "How we style it, part {n}"
+    ],
+    "emojis": ["🔥", "🧥", "👌", "⚡", "🖤", "✨", "👕", "😎"],
+    "questions": [
+      "Would you wear this?",
+      "Which color would you pick?",
+      "Rate this fit 1-10",
+      "Yes or no?",
+      "How would you style it?",
+      "Black or white?",
+      "Drop a 🔥 if you'd cop",
+      "Tag someone who needs this fit",
+      "Casual or smart?",
+      "What size are you?"
+    ],
+    "tags_fixed": ["#mensfashion", "#menswear"],
+    "tags_pool": ["#ootd", "#outfitideas", "#streetwear", "#mensstyle", "#outfitinspo", "#mensoutfit", "#styletips",
+                  "#fashiontiktok", "#fitcheck", "#casualstyle", "#minimalstyle"],
+    "tags_count": 3,
+    "mix_ratio": 0.7
+  },
+  "music_keywords": "hip hop beat, fashion, groove, upbeat electronic, funk",
+  "pinned_comments": ["Which color next? 👇", "Part {n}? 👇🔥", "Size questions? Ask below 👇", "Rate the fit 1-10 👇"],
+  "rules": [
+    "只用自己拍的产品实拍素材；按款建文件夹，一条视频只出现一个款（或一套搭配）",
+    "竖屏拍，1080P 及以上；每段素材拍一个完整动作（走过来、转身、特写各一段）",
+    "颜色要真实，调色只做轻微处理，不要让衣服偏色",
+    "文案不写价格、折扣和没法保证的说法（如“最便宜”“100% 纯棉”除非确实如此）"
+  ]
+}

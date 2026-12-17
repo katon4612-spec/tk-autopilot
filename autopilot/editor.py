@@ -8,7 +8,7 @@
 4. 渲染：放大、倒放镜像叠层、调色锐化、配乐淡出（参数都在预设的 effects 里）。
 每条成片会生成一张分镜图（data/plans/<成片名>.jpg）和镜头清单（.json），方便人或 AI 检查。
 """
-import pathlib, subprocess
+import pathlib, random, subprocess
 
 import numpy as np
 
@@ -20,8 +20,14 @@ AUDIO_EXT = (".m4a", ".mp3", ".wav", ".aac", ".flac", ".ogg")
 ORDER = ["freeze", "hook", "crowd", "burst", "ending", "calm"]   # 难找的位置先挑
 
 
+def edit_cfg(cfg, preset=None):
+    """剪辑设置：设置页的 edit 叠上题材预设里的 edit（比如男装题材用全部素材、允许重复用、不看颜色）"""
+    preset = preset if preset is not None else core.load_preset(cfg)
+    return {**(cfg.get("edit") or {}), **(preset.get("edit") or {})}
+
+
 def template(cfg, preset):
-    name = (cfg.get("edit") or {}).get("template") or "beat6"
+    name = edit_cfg(cfg, preset).get("template") or next(iter(preset.get("templates") or {}), "beat6")
     t = (preset.get("templates") or {}).get(name)
     if not t:
         raise RuntimeError(f"题材预设里没有剪辑模板 {name}")
@@ -43,7 +49,7 @@ def pick_music(cfg):
 
 # ---------------- 选素材 ----------------
 def candidates(cfg):
-    ec = cfg.get("edit") or {}
+    ec = edit_cfg(cfg)
     idx = core.read_json(materials.index_file(), {})
     mk = materials.marks()
     # 素材来源：trusted = 题材预设里的「好博主」+ 素材库里标了「候选」的（默认，最稳）；all = 所有素材（容易混进有人/有字幕的）
@@ -104,7 +110,7 @@ def role_score(slot, pm, lk_n, sh_n, settle, good):
     return 0.6 * r + 0.25 * lk_n + 0.15 * sh_n + (0.1 if good else 0)
 
 
-def plan_group(cands, tpl, max_per_file):
+def plan_group(cands, tpl, max_per_file, jitter=0):
     cuts = tpl["cuts"]
     slots = tpl["slots"]
     allw = {}
@@ -119,29 +125,31 @@ def plan_group(cands, tpl, max_per_file):
     pct = lambda arr, v: float((arr < v).mean())
     used = {}                               # file -> [(start,end)]
     picks = [None] * len(slots)
-    for role in ORDER:
-        for k, sl in enumerate(slots):
-            if sl.get("role") != role or picks[k]:
+    # 难找的位置先挑；模板里 ORDER 以外的名字排在后面
+    order = [k for r in ORDER for k, sl in enumerate(slots) if sl.get("role") == r]
+    order += [k for k in range(len(slots)) if k not in order]
+    for k in order:
+        sl = slots[k]
+        best = None
+        for c in cands:
+            if len(used.get(c["file"], [])) >= max_per_file:
                 continue
-            best = None
-            for c in cands:
-                if len(used.get(c["file"], [])) >= max_per_file:
+            L = (cuts[k + 1] - cuts[k]) * sl.get("speed", 1.0)
+            for (s, m, lk, sh, settle) in allw[(c["file"], k)]:
+                if any(not (s + L + 0.5 <= a or s >= b + 0.5) for a, b in used.get(c["file"], [])):
                     continue
-                L = (cuts[k + 1] - cuts[k]) * sl.get("speed", 1.0)
-                for (s, m, lk, sh, settle) in allw[(c["file"], k)]:
-                    if any(not (s + L + 0.5 <= a or s >= b + 0.5) for a, b in used.get(c["file"], [])):
-                        continue
-                    sc = role_score(sl, pct(motions, m), pct(looks, lk), pct(sharps, sh), settle, c["good"])
-                    if not best or sc > best[0]:
-                        best = (sc, c, s, L)
-            if not best:
-                return None
-            sc, c, s, L = best
-            used.setdefault(c["file"], []).append((s, s + L))
-            picks[k] = {"slot": k, "role": sl.get("role"), "note": sl.get("note", ""), "file": c["file"], "code": c["code"],
-                        "author": c["author"], "start": s, "src_len": round(L, 3), "speed": sl.get("speed", 1.0),
-                        "score": round(sc, 3)}
-    # 没被挑到的 role（模板里有 ORDER 以外的名字）按普通位置补
+                sc = role_score(sl, pct(motions, m), pct(looks, lk), pct(sharps, sh), settle, c["good"])
+                if jitter:              # 素材允许重复用时加一点随机，每次挑出的组合不一样
+                    sc += random.uniform(0, jitter)
+                if not best or sc > best[0]:
+                    best = (sc, c, s, L)
+        if not best:
+            return None
+        sc, c, s, L = best
+        used.setdefault(c["file"], []).append((s, s + L))
+        picks[k] = {"slot": k, "role": sl.get("role"), "note": sl.get("note", ""), "file": c["file"], "code": c["code"],
+                    "author": c["author"], "start": s, "src_len": round(L, 3), "speed": sl.get("speed", 1.0),
+                    "score": round(sc, 3)}
     if any(p is None for p in picks):
         return None
     return picks
@@ -151,7 +159,7 @@ def make_plans(n=None, exclude_files=()):
     cfg = core.load_cfg()
     preset = core.load_preset(cfg)
     tpl = template(cfg, preset)
-    ec = cfg.get("edit") or {}
+    ec = edit_cfg(cfg, preset)
     n = n or ec.get("videos_per_run", 2)
     cands = [c for c in candidates(cfg) if c["file"] not in exclude_files]
     log(f"可用素材 {len(cands)} 个（清晰度、外观、标记都过了筛）")
@@ -172,7 +180,7 @@ def make_plans(n=None, exclude_files=()):
         for g, cs in groups.items():
             cs = sorted(cs, key=lambda c: (-c["good"], -c.get("score", 0)))[:14]
             max_per_file = 1 if len(cs) >= len(tpl["slots"]) else 2
-            p = plan_group(cs, tpl, max_per_file)
+            p = plan_group(cs, tpl, max_per_file, ec.get("jitter", 0))
             if p:
                 avg = sum(x["score"] for x in p) / len(p)
                 if not best or avg > best[0]:
@@ -227,7 +235,7 @@ def render(plan, name, cfg=None, preset=None):
     if music:
         args += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     args += ["-t", f"{total}", "-r", str(FPS), "-c:v", "libx264", "-preset", "medium",
-             "-crf", str((cfg.get("edit") or {}).get("crf", 18)), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+             "-crf", str(edit_cfg(cfg, preset).get("crf", 18)), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
     r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=core.NOWIN)
     if r.returncode != 0 or not out.exists():
         raise RuntimeError("ffmpeg 渲染失败：" + (r.stderr or "")[-600:])
