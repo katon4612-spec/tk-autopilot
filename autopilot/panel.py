@@ -55,11 +55,18 @@ def log_tail(n=80):
         return []
 
 
+VIDEO_OUT_EXT = (".mp4", ".mov")
+
+
+def out_videos(cfg):
+    return [p for p in core.output_dir(cfg).iterdir() if p.suffix.lower() in VIDEO_OUT_EXT and p.is_file()]
+
+
 def list_videos(cfg):
     q = publisher.load_queue()
     queued = {it["file"]: it["status"] for it in q}
     out = []
-    for p in sorted(core.output_dir(cfg).glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for p in sorted(out_videos(cfg), key=lambda p: p.stat().st_mtime, reverse=True):
         st = p.stat()
         out.append({"file": p.name, "size": st.st_size, "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                     "queued": p.name in queued, "status": queued.get(p.name),
@@ -270,7 +277,7 @@ def api(path, body):
         links = sorted(core.links_dir(c).glob("20*.txt"))
         return {"materials": len(mats), "analyzed": sum(m["analyzed"] for m in mats),
                 "hd": sum(1 for m in mats if min(m["w"], m["h"]) >= 1080),
-                "usable": len(editor.candidates(c)), "videos": len(list(core.output_dir(c).glob("*.mp4"))),
+                "usable": len(editor.candidates(c)), "videos": len(out_videos(c)),
                 "links_today": len((core.links_dir(c) / f"{core.today()}.txt").read_text(encoding="utf-8").split())
                 if (core.links_dir(c) / f"{core.today()}.txt").exists() else 0,
                 "last_links": links[-1].name if links else "", "ig_login": (core.DATA / "browser" / "instagram").exists(),
@@ -485,6 +492,20 @@ class H(BaseHTTPRequestHandler):
             materials.import_folders(core.materials_dir(core.load_cfg()))
         return {"msg": "ok", "file": dest.name}
 
+    def upload_video(self, q):
+        """成片库上传：自己剪好的成片直接放进成片文件夹"""
+        name = materials.SAFE_RE.sub("_", pathlib.Path((q.get("name") or [""])[0]).name).strip().lstrip(".")
+        if not name or pathlib.Path(name).suffix.lower() not in VIDEO_OUT_EXT:
+            raise ValueError(f"成片只能是 mp4 / mov：{name}")
+        d = core.output_dir(core.load_cfg())
+        d.mkdir(parents=True, exist_ok=True)
+        dest, k = d / name, 2
+        while dest.exists():
+            dest = d / f"{pathlib.Path(name).stem}_{k}{pathlib.Path(name).suffix}"
+            k += 1
+        self.receive(dest)
+        return {"msg": "ok", "file": dest.name}
+
     def upload_music(self, q):
         c = core.load_cfg()
         name = materials.SAFE_RE.sub("_", pathlib.Path((q.get("name") or [""])[0]).name).strip().lstrip(".")
@@ -558,10 +579,12 @@ class H(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self.send(403, {"error": "forbidden"})
-        if u.path in ("/api/materials/upload", "/api/music/upload"):
+        if u.path in ("/api/materials/upload", "/api/music/upload", "/api/videos/upload"):
             try:
                 q = parse_qs(u.query)
-                self.send(200, self.upload(q) if u.path == "/api/materials/upload" else self.upload_music(q))
+                fn = {"/api/materials/upload": self.upload, "/api/music/upload": self.upload_music,
+                      "/api/videos/upload": self.upload_video}[u.path]
+                self.send(200, fn(q))
             except Exception as e:
                 self.send(400, {"error": str(e)})
             return

@@ -210,7 +210,7 @@ def main(argv=None):
         _print({"preset": cfg.get("preset"), "data_dir": str(core.tdata()), "running": core.running_info(),
                 "materials": {"total": len(mats), "analyzed": sum(m["analyzed"] for m in mats),
                               "good": sum(m["mark"] == "good" for m in mats), "used": sum(m["mark"] == "used" for m in mats)},
-                "videos": len(list(core.output_dir(cfg).glob("*.mp4"))),
+                "videos": len([p for p in core.output_dir(cfg).iterdir() if p.suffix.lower() in (".mp4", ".mov")]),
                 "queue": {s: sum(1 for it in q if it["status"] == s) for s in ("pending", "dry-ok", "posted", "failed")},
                 "accounts": [{**{k: a.get(k) for k in ("name", "backend", "enabled", "daily_limit")}, "topic": core.account_topic(cfg, a)}
                              for a in cfg.get("accounts", [])],

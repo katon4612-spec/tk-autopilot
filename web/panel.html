@@ -380,6 +380,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <button class="btn pri" id="addBtn" disabled>加入队列</button>
         <button class="btn" id="selNone">取消选择</button>
         <button class="btn line" id="varBtn" disabled title="选中一条成片，换上不同背景音乐生成多个版本">♫ 配乐裂变</button>
+        <button class="btn" id="vUpBtn" title="上传自己剪好的成片（mp4 / mov），也可以直接把视频拖到这个页面">⬆ 上传成片</button><input type="file" id="vUpFile" accept=".mp4,.mov,video/mp4,video/quicktime" multiple hidden>
         <span class="sp"></span>
         <label class="sub" style="display:flex;align-items:center;gap:6px"><span class="sw"><input type="checkbox" id="hideQueued" checked><span></span></span>隐藏已在队列的</label>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="f" id="vSearch" placeholder="搜索视频名"></div>
@@ -543,7 +544,7 @@ function renderQueue(){
   $('#qBody').innerHTML=list.length?list.map(it=>`<tr data-id="${it.id}">
     <td class="ck"><input type="checkbox" data-ck ${qSel.has(it.id)?'checked':''}></td>
     <td class="sub">${it._n}</td>
-    <td><div class="vcell"><img class="thumb" loading="lazy" src="/thumb?f=${encodeURIComponent(it.file)}" data-play="${esc(it.file)}"><div><div class="vname">${esc(it.file.replace(/^TK爆款_小猪_/,'').replace(/\.mp4$/,''))}</div><div class="sub">${esc(it.file)}</div></div></div></td>
+    <td><div class="vcell"><img class="thumb" loading="lazy" src="/thumb?f=${encodeURIComponent(it.file)}" data-play="${esc(it.file)}"><div><div class="vname">${esc(it.file.replace(/^TK爆款_小猪_/,'').replace(/\.(mp4|mov)$/i,''))}</div><div class="sub">${esc(it.file)}</div></div></div></td>
     <td><span class="chip">${esc(it.account)}</span></td>
     <td><div class="cap ${it.caption?'':'nocap'}">${it.caption?esc(it.caption):'还没写文案'}</div>${it.last_error&&it.status!=='posted'?`<div class="errline">⚠ ${esc(it.last_error)}</div>`:''}</td>
     <td><span class="tag s-${it.status}">${STATUS[it.status]||it.status}</span>${postInfo(it)}</td>
@@ -609,7 +610,7 @@ function renderVideos(){
   $('#vGrid').innerHTML=list.map(v=>`<div class="v ${vSel.has(v.file)?'sel':''}" data-f="${esc(v.file)}">
     <span class="cb">${vSel.has(v.file)?'✓':''}</span>${v.status?`<span class="badge tag s-${v.status}">${STATUS[v.status]}</span>`:''}
     <img loading="lazy" src="/thumb?f=${encodeURIComponent(v.file)}"><span class="play" data-play title="预览">▶</span>
-    <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.mp4$/,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
+    <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.(mp4|mov)$/i,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
   $('#vFoot').textContent=`共 ${V.length} 条 · 未进队列 ${V.filter(v=>!v.queued).length} 条`+(vSel.size?` · 已选 ${vSel.size} 条`:'');
   $('#varBtn').disabled=vSel.size!==1||busy();$('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
 }
@@ -688,6 +689,19 @@ async function uploadMats(files){files=[...files].filter(f=>/\.(mp4|mov|mkv|webm
     try{const r=await fetch(`/api/materials/upload?group=${encodeURIComponent(g.trim())}&name=${encodeURIComponent(f.name)}`,{method:'POST',body:f});
       const j=await r.json();if(!r.ok)throw j;ok++}catch(e){toast(`${f.name} 上传失败：${e.error||e}`,1)}}
   await loadMats();toast(`上传完成 ${ok}/${files.length} 个，正在分析…`);if(ok)task(['analyze'],'分析新素材').catch(()=>{})}
+// 成片库上传：自己剪好的成片
+async function uploadVids(files){files=[...files].filter(f=>/\.(mp4|mov)$/i.test(f.name));
+  if(!files.length){toast('成片只能是 mp4 / mov',1);return}let ok=0;
+  for(const [i,f] of files.entries()){toast(`上传中 ${i+1}/${files.length}：${f.name}（${(f.size/1048576).toFixed(0)}MB）`);
+    try{const r=await fetch(`/api/videos/upload?name=${encodeURIComponent(f.name)}`,{method:'POST',body:f});
+      const j=await r.json();if(!r.ok)throw j;ok++}catch(e){toast(`${f.name} 上传失败：${e.error||e}`,1)}}
+  await loadVideos();toast(`上传完成 ${ok}/${files.length} 个，选中后点「加入队列」`)}
+$('#vUpBtn').onclick=()=>$('#vUpFile').click();
+$('#vUpFile').onchange=e=>{uploadVids(e.target.files);e.target.value=''};
+{const sec=document.querySelector('[data-page="lib"]');
+  sec.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();sec.style.outline='3px dashed #ff4f7b'}});
+  sec.addEventListener('dragleave',e=>{if(e.target===sec||!sec.contains(e.relatedTarget))sec.style.outline=''});
+  sec.addEventListener('drop',e=>{e.preventDefault();sec.style.outline='';uploadVids(e.dataTransfer.files)})}
 $('#mUpBtn').onclick=()=>$('#mUpFile').click();
 $('#mUpFile').onchange=e=>{uploadMats(e.target.files);e.target.value=''};
 {const sec=document.querySelector('[data-page="mat"]');
