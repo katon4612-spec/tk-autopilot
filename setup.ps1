@@ -163,10 +163,10 @@ try {
         if (-not (Test-Path $fpy)) { throw "tk-farm 虚拟环境创建失败" }
     }
     & $fpy -m pip install --upgrade pip -q 2>$null | Out-Null
-    & $fpy -m pip install "camoufox[geoip]" python-socks playwright -q
+    & $fpy -m pip install "camoufox[geoip]==0.5.9" "python-socks==3.2.1" "playwright==1.62.0" -q
     if ($LASTEXITCODE -ne 0) {
         Warn "官方源失败，改用清华镜像重试"
-        & $fpy -m pip install "camoufox[geoip]" python-socks playwright -q -i https://pypi.tuna.tsinghua.edu.cn/simple
+        & $fpy -m pip install "camoufox[geoip]==0.5.9" "python-socks==3.2.1" "playwright==1.62.0" -q -i https://pypi.tuna.tsinghua.edu.cn/simple
         if ($LASTEXITCODE -ne 0) { throw "tk-farm 依赖安装失败" }
     }
     if (-not (Test-Path (Join-Path $Farm ".ready"))) {
