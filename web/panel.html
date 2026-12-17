@@ -355,6 +355,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <input class="f" id="muKw2" placeholder="关键词，逗号分开" style="width:260px"><input class="f" id="muN2" type="number" min="1" max="50" value="10" style="width:70px">
         <label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="muCc02">只要 CC0</label>
         <button class="btn pri" id="muFetch">下载免版权音乐</button><button class="btn line" id="muUpLib">＋ 上传到曲库</button></div>
+      <div class="toolbar" style="padding-top:0;flex-wrap:wrap;gap:6px"><span class="sub">热门风格，一键下载：</span><span id="muStyles"></span></div>
       <table><thead><tr><th style="width:60px">试听</th><th>歌名 / 作者</th><th style="width:130px">授权</th><th style="width:80px">配过几条</th><th style="width:220px">操作</th></tr></thead><tbody id="muLib"></tbody></table>
       <div class="foot"><span class="sub" id="muLibDir"></span></div>
     </div>
@@ -892,6 +893,13 @@ $('[data-page="music"]').addEventListener('click',async e=>{const t=e.target.clo
   if(t.dataset.muDel){if(!confirm(`删除「${n}」？${t.dataset.muDel==='fixed'?'\n（只删固定配乐里的这一份；如果是从曲库设的，曲库里还在）':''}`))return;
     const pl=$('#muPlayer');pl.pause();pl.removeAttribute('src');pl.load();muPlaying='';
     await post('/api/music/delete',{name:n,where:t.dataset.muDel});return loadMusic()}});
+// 热门风格：只是关键词，搜的还是免版权曲库（Openverse），不是平台上的热门歌
+const MU_STYLES=[['Phonk','phonk, drift phonk'],['Trap','trap beat'],['Afrobeat','afrobeat, afro beat'],['House','house music, deep house groove'],
+  ['Lo-fi','lofi hip hop, chill beat'],['Hip hop','hip hop beat, boom bap'],['Funk','funk groove, funky'],['EDM','edm, electronic dance'],
+  ['Pop','upbeat pop, pop beat'],['R&B','rnb beat, smooth groove'],['Reggaeton','reggaeton, latin beat'],['Cinematic','cinematic, epic trailer']];
+$('#muStyles').innerHTML=MU_STYLES.map(([n,k])=>`<button class="btn sm" data-style="${esc(k)}" title="关键词：${esc(k)}">${esc(n)}</button>`).join(' ');
+$('#muStyles').onclick=async e=>{const b=e.target.closest('[data-style]');if(!b)return;const kw=b.dataset.style;$('#muKw2').value=kw;
+  const args=['music',kw,'-n',String(+$('#muN2').value||10)];if($('#muCc02').checked)args.push('--cc0-only');await task(args,`下载音乐（${b.textContent}风格）`)};
 $('#muFetch').onclick=async()=>{const kw=$('#muKw2').value.trim();if(!kw)return toast('先填关键词',1);
   const args=['music',kw,'-n',String(+$('#muN2').value||10)];if($('#muCc02').checked)args.push('--cc0-only');await task(args,'下载音乐 '+kw)};
 $('#muUpFix').onclick=()=>{muWhere='fixed';$('#muFile').click()};
