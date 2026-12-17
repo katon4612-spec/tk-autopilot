@@ -90,7 +90,13 @@ def open_for_login(cfg, acc, url="https://www.tiktok.com/login"):
 
 
 def farm_dir(cfg):
-    return pathlib.Path(cfg.get("tkfarm_dir") or "__no_tkfarm__")
+    """设置里填了就用填的；没填就找软件旁边的 tk-farm（如 D:\\tk-farm）和「文档」里的 tk-farm"""
+    if cfg.get("tkfarm_dir"):
+        return pathlib.Path(cfg["tkfarm_dir"])
+    for d in (core.ROOT.parent / "tk-farm", pathlib.Path.home() / "Documents" / "tk-farm"):
+        if (d / "tkfarm.py").exists():
+            return d
+    return pathlib.Path("__no_tkfarm__")
 
 
 def farm_python(cfg):

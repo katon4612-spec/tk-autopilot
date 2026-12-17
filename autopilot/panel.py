@@ -270,7 +270,7 @@ def api(path, body):
                 else core.load_preset(c).get("captions", []), "topic": core.active_topic(), "default_topic": c["default_preset"],
                 "topics": [{"name": n, "title": core.read_json(core.preset_file(n), {}).get("title", "")} for n in core.list_presets()], "queue": publisher.load_queue(),
                 "running": core.running_info(), "accounts_state": core.read_json(core.LOGS / "accounts_state.json", {}),
-                "envs": browsers.tkfarm_envs(c), "log": log_tail(), "alerts": core.read_json(core.ALERTS, []),
+                "envs": browsers.tkfarm_envs(c), "tkfarm": str(browsers.farm_dir(c)) if (browsers.farm_dir(c) / "tkfarm.py").exists() else "", "log": log_tail(), "alerts": core.read_json(core.ALERTS, []),
                 "videos_dir": str(core.output_dir(c))}
     if path == "/api/overview":
         mats = materials.scan(c)
