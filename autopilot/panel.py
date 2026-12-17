@@ -90,7 +90,7 @@ def settings_view(cfg):
             "pipeline": cfg.get("pipeline") or {}, "tkfarm_dir": cfg.get("tkfarm_dir", ""), "data_dir": str(core.DATA),
             "rules": preset.get("rules") or [], "topic": core.active_topic(), "default_topic": cfg["default_preset"],
             "raw_preset": core.read_json(core.CFG_FILE, {}).get("preset") or cfg["default_preset"], "variants": cfg.get("variants") or {},
-            "music_fetch": cfg.get("music_fetch") or {}}
+            "music_fetch": cfg.get("music_fetch") or {}, "proxy_front": rc.get("proxy_front") or {}}
 
 
 def last_report():
@@ -239,6 +239,11 @@ def proxy_api(path, body, c):
             raise ValueError("这些 IP 还有账号在用，先在账号里换掉：" + "；".join(busy))
         proxies.save([p for p in proxies.load() if p["id"] not in ids])
         return {"msg": "已删除"}
+    if path == "/api/proxies/check_front":
+        r = proxies.check_front()
+        if r.get("ok"):
+            return {"msg": f"前置能用：出口 {r.get('ip')} · {r.get('country', '')} · {r.get('ms')} ms", "check": r}
+        raise ValueError("前置连不上：" + (r.get("error") or ""))
     if path == "/api/proxies/check":
         r = proxies.check(body.get("ids") or None)
         return {"msg": f"检测完成：{r['ok']}/{r['checked']} 条能用"}
@@ -272,7 +277,7 @@ def api(path, body):
                 "report": last_report(), "settings": settings_view(c), "schedule": scheduler.state()}
     if path == "/api/settings/save":
         c = core.load_cfg(raw=True)
-        for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch"):
+        for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch", "proxy_front"):
             if isinstance(body.get(k), dict):
                 c[k] = {**(c.get(k) or {}), **body[k]}
         if body.get("preset"):

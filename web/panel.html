@@ -938,14 +938,14 @@ function renderIps(){
     return `<tr data-id="${x.id}"><td><b style="font-weight:500">${esc(x.name)}</b>${x.note?`<div class="sub">${esc(x.note)}</div>`:''}</td>
       <td class="sub">${esc(x.addr)}${x.warn?`<div style="color:#ad6800">⚠ ${esc(x.warn)}</div>`:''}</td>
       <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}</td>
-      <td>${typ}</td><td>${st}</td>
+      <td>${typ}${c.via_front?` <span class="chip" title="${esc(c.note||'经前置中转')}">经前置</span>`:''}</td><td>${st}</td>
       <td>${x.used_by.length?esc(x.used_by.join('、'))+(x.used_by.length>1?' <span style="color:#ad6800" title="同一条线路给多个账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'}</td>
       <td class="op"><button class="link" data-ip="check">检测</button><button class="link" data-ip="edit">编辑</button><button class="link red" data-ip="del">删除</button></td></tr>`}).join('')
     ||'<tr><td colspan="8"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
   const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length).length} 条`}
 function ipAddDlg(){openDrawer('批量添加 IP',`
   <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\nvless://…　hy2://…　vmess://…　trojan://…　ss://…　tuic://…\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
-    <div class="help">支持 http / socks5；IP:端口:用户名:密码 按 http 处理。也支持节点分享链接（vless / vmess / trojan / ss / hysteria2(hy2) / tuic），软件会用 sing-box 内核在本机转一下，第一次用会自动下载内核（约 15MB）。注意：内置浏览器不支持带密码的 socks5，有密码的请用 http 格式。重复的会自动跳过。</div></div>
+    <div class="help">支持 http / socks5；IP:端口:用户名:密码 按 http 处理。也支持节点分享链接（vless / vmess / trojan / ss / hysteria2(hy2) / tuic），软件会用 sing-box 内核在本机转一下，第一次用会自动下载内核（约 15MB）。带密码的 socks5 也能用（会经本机内核转一下）。直连不通的线路可以在「设置」→「前置中转」里配一个前置。重复的会自动跳过。</div></div>
   <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ipChk" checked>添加后马上检测</label></div>`,
   `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipGo">添加</button>`);
   $('#ipGo').onclick=async()=>{const t=$('#ipText').value;if(!t.trim())return;$('#ipGo').disabled=true;$('#ipGo').textContent=$('#ipChk').checked?'添加并检测中…':'添加中…';
@@ -961,6 +961,10 @@ $('#ipBody').addEventListener('click',async e=>{const b=e.target.closest('[data-
     `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipSave">保存</button>`);
     $('#ipSave').onclick=async()=>{await post('/api/proxies/update',{id,name:$('#ipN').value,note:$('#ipNote').value,url:$('#ipU').value.trim()});closeDrawer();loadIps()}}});
 loadIps(1);
+document.addEventListener('click',async e=>{if(e.target.id!=='sPfChk')return;const b=e.target;
+  const url=$('#sPfUrl').value.trim();if(!url)return toast('先填前置地址',1);
+  await post('/api/settings/save',{proxy_front:{mode:$('#sPfMode').value,url}},1);
+  b.disabled=true;b.textContent='检测中…';try{await post('/api/proxies/check_front',{})}catch(x){}finally{b.disabled=false;b.textContent='检测前置'}});
 function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];
@@ -991,6 +995,14 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVFetch" ${vc.auto_fetch!==false?'checked':''}>没用过的歌不够时自动下载</label>
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVCc0" ${mf.cc0_only?'checked':''}>只下载 CC0（不用署名）</label></div>
       <div class="help">从 Openverse 免版权曲库下载（只要允许商用和改编的授权）。下载关键词每个题材不一样，在「题材」页里设。需要署名的歌会自动在文案末尾加署名。</div></div></div>
+    <div class="fi"><label>前置中转</label><div>
+      <select class="f" id="sPfMode"><option value="off" ${(s.proxy_front||{}).mode!=='auto'&&(s.proxy_front||{}).mode!=='always'?'selected':''}>关闭</option>
+        <option value="auto" ${(s.proxy_front||{}).mode==='auto'?'selected':''}>自动：直连不通的线路才走前置</option>
+        <option value="always" ${(s.proxy_front||{}).mode==='always'?'selected':''}>全部走前置</option></select>
+      <input class="f" id="sPfUrl" value="${esc((s.proxy_front||{}).url||'')}" placeholder="前置：hy2:// vless:// 等节点链接，或 socks5:// http:// 地址" style="width:420px">
+      <button class="btn sm" id="sPfChk" type="button">检测前置</button>
+      <div class="help">有些线路在当前网络（比如台湾、大陆）直连不通，可以先连到一个能连上的「前置」节点，再从前置连过去，最终出口还是那条线路的 IP。
+      选「自动」：IP 库检测时先直连，不通再试经前置，通了就记住，账号以后也走前置。改完记得点保存，再到 IP 库点「全部检测」。</div></div></div>
     <div class="fi"><label>Jamendo</label><div><input class="f" id="sJamendo" value="${esc(mf.jamendo_client_id||'')}" placeholder="Client ID（留空 = 不用 Jamendo）" style="width:320px">
       <div class="help">音乐库可以从 Jamendo 下载（歌多、质量好）。先到 <a class="link" href="https://devportal.jamendo.com/" target="_blank" rel="noopener">devportal.jamendo.com</a> 免费注册、建一个应用，把 Client ID 填在这里。
       Jamendo 接口免费用于<b>非商业</b>用途（带货、广告等商业用途要联系 licensing@jamendo.com）。只下载 CC BY / CC BY-SA 的歌，发布时文案末尾自动署名并附上 Jamendo 链接，不要删掉。</div></div></div>
@@ -1006,6 +1018,7 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
       edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
       variants:{per_account:+$('#sVPer').value||1,include_original:$('#sVOrig').checked,auto_fetch:$('#sVFetch').checked},
       music_fetch:{cc0_only:$('#sVCc0').checked,jamendo_client_id:$('#sJamendo').value.trim()},
+      proxy_front:{mode:$('#sPfMode').value,url:$('#sPfUrl').value.trim()},
       pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
 
 // ---------------- 题材 ----------------

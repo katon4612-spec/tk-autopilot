@@ -209,24 +209,28 @@ def node_summary(link):
                          ob.get("server_port") or (ob.get("server_ports") or ["?"])[0])
 
 
-def front_outbound(front):
-    """前置 (设置里的 front_proxy) -> sing-box outbound, tag=front。支持节点链接和 socks5/http 地址"""
-    front = (front or "").strip()
-    if not front:
-        return None
-    if is_node(front):
-        ob, _ = parse_node(front)
+def outbound_for(url, tag="proxy"):
+    """节点链接或 socks5/http 地址 -> sing-box outbound"""
+    url = (url or "").strip()
+    if is_node(url):
+        ob, _ = parse_node(url)
     else:
-        u = urlsplit(front if "://" in front else "socks5://" + front)
+        u = urlsplit(url if "://" in url else "socks5://" + url)
         if not u.hostname or not u.port:
-            raise ValueError("前置代理格式不对")
+            raise ValueError("代理地址格式不对")
         ob = {"type": "http" if u.scheme.lower().startswith("http") else "socks",
               "server": u.hostname, "server_port": u.port}
         if u.username:
             ob["username"] = unquote(u.username)
             ob["password"] = unquote(u.password or "")
-    ob["tag"] = "front"
+    ob["tag"] = tag
     return ob
+
+
+def front_outbound(front):
+    """前置中转（设置里的 proxy_front）-> sing-box outbound, tag=front。支持节点链接和 socks5/http 地址"""
+    front = (front or "").strip()
+    return outbound_for(front, "front") if front else None
 
 
 def tcp_reachable(link, timeout=4):
@@ -297,16 +301,23 @@ def ensure_core():
     return EXE
 
 
-def start_node(link, workdir):
-    """起一个 sing-box，返回 (进程, 本机端口)。用完调 stop_node。"""
-    ob, _ = parse_node(link)
+def start_node(link, workdir, front=None):
+    """起一个 sing-box，返回 (进程, 本机端口)。用完调 stop_node。
+    front：前置中转（节点链接或 socks5/http），给了就让这条线路先经前置再出去"""
+    ob = outbound_for(link)
+    fob = front_outbound(front) if front else None
+    if fob:
+        ob["detour"] = "front"
     exe = ensure_core()
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     port = _free_port()
     cfg_file = workdir / "node.json"
     for modern in (True, False):
-        cfg_file.write_text(json.dumps(_config(ob, port, modern), indent=1), encoding="utf-8")
+        conf = _config(ob, port, modern)
+        if fob:
+            conf["outbounds"].append(fob)
+        cfg_file.write_text(json.dumps(conf, indent=1), encoding="utf-8")
         chk = subprocess.run([str(exe), "check", "-c", str(cfg_file)], capture_output=True,
                              text=True, encoding="utf-8", errors="replace", creationflags=_flags())
         if chk.returncode == 0:
@@ -337,13 +348,19 @@ def stop_node(proc):
         pass
 
 
+def socks_auth(url):
+    """带用户名密码的 socks5：Chromium 不支持，也经本机 sing-box 转一下"""
+    u = urlsplit(url or "")
+    return u.scheme.lower().startswith("socks") and bool(u.username)
+
+
 @contextmanager
-def local_proxy(url, tag="tmp"):
-    """普通代理原样返回；节点链接起 sing-box，返回 http://127.0.0.1:端口，退出时停掉"""
-    if not is_node(url):
+def local_proxy(url, tag="tmp", front=None):
+    """普通代理（不走前置）原样返回；节点链接或要走前置的线路起 sing-box，返回 http://127.0.0.1:端口，退出时停掉"""
+    if not url or (not is_node(url) and not front and not socks_auth(url)):
         yield url
         return
-    proc, port = start_node(url, core.DATA / "nodes" / tag)
+    proc, port = start_node(url, core.DATA / "nodes" / tag, front)
     try:
         yield f"http://127.0.0.1:{port}"
     finally:

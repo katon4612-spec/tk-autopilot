@@ -113,14 +113,37 @@ def get(pid):
     return next((p for p in load() if p["id"] == pid), None)
 
 
-def resolve(acc):
-    """账号实际用的代理地址：优先 IP 库里选的，其次手填的"""
+def front_settings(cfg=None):
+    """前置中转设置：(前置地址, 模式)。模式 off=关闭 / auto=直连不通的线路才走前置 / always=全部走前置"""
+    cfg = cfg or core.load_cfg(raw=True)
+    pf = cfg.get("proxy_front") or {}
+    url = (pf.get("url") or "").strip()
+    mode = pf.get("mode") or "off"
+    return (url, mode) if url and mode in ("auto", "always") else ("", "off")
+
+
+def route_for(p, cfg=None):
+    """IP 库里这条线路实际怎么走：返回前置地址（不走前置返回空）"""
+    front, mode = front_settings(cfg)
+    if mode == "always" or (mode == "auto" and (p.get("check") or {}).get("via_front")):
+        return front
+    return ""
+
+
+def resolve_route(acc, cfg=None):
+    """账号实际用的 (代理地址, 前置)：优先 IP 库里选的，其次手填的"""
     if acc.get("proxy_id"):
         p = get(acc["proxy_id"])
         if p:
-            return p["url"]
+            return p["url"], route_for(p, cfg)
         core.log(f"账号 {acc.get('name')} 选的 IP（{acc['proxy_id']}）已经不在 IP 库里了，改用直连/手填代理")
-    return acc.get("proxy") or ""
+    url = acc.get("proxy") or ""
+    front, mode = front_settings(cfg)
+    return url, (front if url and mode == "always" else "")
+
+
+def resolve(acc):
+    return resolve_route(acc)[0]
 
 
 def usage(cfg):
@@ -132,20 +155,31 @@ def usage(cfg):
 
 
 def warnings(url):
-    if nodes.is_node(url):
-        return ""
-    u = urlsplit(url)
-    if u.scheme.startswith("socks5") and u.username:
-        return "内置浏览器（Chromium）不支持带密码的 socks5，账号用不了；请向代理商要 http 格式"
-    return ""
+    return ""        # 带密码的 socks5 现在也经本机 sing-box 转成 http，内置浏览器能用了
 
 
-def check_one(p, timeout=15):
+def check_one(p, timeout=15, front="", mode="off"):
+    """mode：off 直连检测；always 经前置检测；auto 先直连，不通再经前置（通了就记下 via_front，账号以后也走前置）"""
+    res = _check_route(p, "" if mode == "off" else (front if mode == "always" else ""), timeout)
+    if mode == "auto" and front and not res.get("ok"):
+        direct_err = res.get("error", "")
+        res = _check_route(p, front, timeout)
+        if res.get("ok"):
+            res["via_front"] = True
+            res["note"] = "直连不通，经前置中转能用"
+        else:
+            res["error"] = f"直连：{direct_err}；经前置也不通：{res.get('error', '')}"[:200]
+    elif mode == "always" and front:
+        res["via_front"] = True
+    return res
+
+
+def _check_route(p, front, timeout):
     res = {"at": int(time.time())}
     try:
-        with nodes.local_proxy(p["url"], "check_" + p["id"]) as url:
+        with nodes.local_proxy(p["url"], "check_" + p["id"], front or None) as url:
             return _check_via(p, url, res, timeout)
-    except Exception as e:                       # 节点内核下载/启动失败
+    except Exception as e:                       # 内核下载/启动失败、前置格式不对等
         res.update(ok=False, error=str(e)[:160])
         return res
 
@@ -175,18 +209,27 @@ def _check_via(p, url, res, timeout):
         if nodes.is_node(p["url"]) and not msg.startswith(("用户名", "超时", "缺少")):
             msg = "节点连不上：服务器/端口/密码不对，或者节点挂了（台湾、大陆网络有些节点要换线路）"
         res.update(ok=False, error=msg[:160])
-    w = warnings(p["url"])
-    if w:
-        res["warn"] = w
     return res
 
 
 def check(ids=None):
     items = load()
     todo = [p for p in items if not ids or p["id"] in ids]
+    front, mode = front_settings()
     with ThreadPoolExecutor(max_workers=8) as ex:
-        results = list(ex.map(check_one, todo))
+        results = list(ex.map(lambda x: check_one(x, front=front, mode=mode), todo))
     for p, r in zip(todo, results):
         p["check"] = r
     save(items)
     return {"checked": len(todo), "ok": sum(1 for r in results if r.get("ok"))}
+
+
+def check_front():
+    """检测前置本身（直连）"""
+    front, _ = front_settings()
+    url = front or ((core.load_cfg(raw=True).get("proxy_front") or {}).get("url") or "").strip()
+    if not url:
+        raise ValueError("还没填前置地址")
+    if not normalize(url):
+        raise ValueError("前置地址格式认不出（节点链接或 socks5/http 地址）")
+    return check_one({"id": "front", "url": normalize(url)})
