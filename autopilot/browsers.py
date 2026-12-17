@@ -29,11 +29,12 @@ def proxy_arg(p):
         if len(parts) == 4:
             return {"server": f"http://{parts[0]}:{parts[1]}", "username": parts[2], "password": parts[3]}
         return {"server": f"http://{p}"}
-    from urllib.parse import urlsplit
+    from urllib.parse import urlsplit, unquote
     u = urlsplit(p)
-    out = {"server": f"{u.scheme}://{u.hostname}:{u.port}"}
+    scheme = "socks5" if u.scheme == "socks5h" else u.scheme
+    out = {"server": f"{scheme}://{u.hostname}:{u.port}"}
     if u.username:
-        out["username"], out["password"] = u.username, u.password or ""
+        out["username"], out["password"] = unquote(u.username), unquote(u.password or "")
     return out
 
 
@@ -51,7 +52,8 @@ def with_local(cfg, acc, fn, headless=False):
     d = ACC_DIR / safe(acc["name"])
     d.mkdir(parents=True, exist_ok=True)
     kw = {"headless": headless, "viewport": {"width": 1366, "height": 900}}
-    px = proxy_arg(acc.get("proxy"))
+    from . import proxies
+    px = proxy_arg(proxies.resolve(acc))
     if px:
         kw["proxy"] = px
     with sync_playwright() as pw:

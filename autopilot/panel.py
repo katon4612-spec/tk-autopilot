@@ -203,7 +203,51 @@ def music_api(path, body, c):
     raise ValueError("未知接口")
 
 
+def proxy_api(path, body, c):
+    from . import proxies
+    if path == "/api/proxies":
+        use = proxies.usage(c)
+        return {"items": [{"id": p["id"], "name": p.get("name", ""), "addr": proxies.mask(p["url"]), "note": p.get("note", ""),
+                           "check": p.get("check") or {}, "used_by": use.get(p["id"], []), "warn": proxies.warnings(p["url"])}
+                          for p in proxies.load()]}
+    if path == "/api/proxies/add":
+        r = proxies.add_lines(body.get("text", ""))
+        if body.get("check") and r["ids"]:
+            proxies.check(r["ids"])
+        return {"msg": f"加了 {r['added']} 条" + (f"，{len(r['bad'])} 行认不出：{'；'.join(r['bad'][:3])}" if r["bad"] else ""), **r}
+    if path == "/api/proxies/update":
+        items = proxies.load()
+        p = next((x for x in items if x["id"] == body.get("id")), None)
+        if not p:
+            raise ValueError("没有这条 IP")
+        if body.get("url"):
+            u = proxies.normalize(body["url"])
+            if not u:
+                raise ValueError("代理地址格式认不出")
+            if u != p["url"]:
+                p["url"], p["check"] = u, {}
+        for k in ("name", "note"):
+            if k in body:
+                p[k] = str(body[k]).strip()[:60]
+        proxies.save(items)
+        return {"msg": "已保存"}
+    if path == "/api/proxies/delete":
+        ids = set(body.get("ids") or [])
+        use = proxies.usage(c)
+        busy = [f"{proxies.get(i)['name']}（{'、'.join(use[i])}）" for i in ids if use.get(i)]
+        if busy:
+            raise ValueError("这些 IP 还有账号在用，先在账号里换掉：" + "；".join(busy))
+        proxies.save([p for p in proxies.load() if p["id"] not in ids])
+        return {"msg": "已删除"}
+    if path == "/api/proxies/check":
+        r = proxies.check(body.get("ids") or None)
+        return {"msg": f"检测完成：{r['ok']}/{r['checked']} 条能用"}
+    raise ValueError("未知接口")
+
+
 def api(path, body):
+    if path.startswith("/api/proxies"):
+        return proxy_api(path, body, core.load_cfg(raw=True))
     if path.startswith("/api/topic"):
         return topic_api(path, body)
     if path.startswith("/api/music"):
@@ -367,7 +411,7 @@ def api(path, body):
     raise ValueError("未知接口")
 
 
-GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics", "/api/update/check", "/api/music")
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics", "/api/update/check", "/api/music", "/api/proxies")
 
 
 class H(BaseHTTPRequestHandler):

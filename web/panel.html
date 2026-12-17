@@ -252,6 +252,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     <a data-p="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>音乐库<span class="n" id="nMusic">·</span></a>
     <a data-p="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>成片库<span class="n" id="nLib">0</span></a>
     <a data-p="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>账号管理<span class="n" id="nAcc">0</span></a>
+    <a data-p="ip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>IP 库<span class="n" id="nIp">·</span></a>
     <a data-p="tpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z M8 9h8M8 13h8M8 17h5"/></svg>文案模板</a>
     <a data-p="topic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg>题材</a>
     <a data-p="sched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>定时</a>
@@ -361,6 +362,15 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     </div>
     <input type="file" id="muFile" accept="audio/*,.m4a,.flac,.ogg" multiple hidden>
     <audio id="muPlayer" hidden></audio>
+  </section>
+
+  <section data-page="ip" hidden>
+    <div class="card">
+      <div class="toolbar"><button class="btn pri" id="ipAdd">＋ 批量添加</button><button class="btn line" id="ipCheckAll">全部检测</button>
+        <span class="sp"></span><span class="sub">一个账号固定用一条线路，国家和账号地区一致；内置浏览器类型的账号在「账号管理」→ 编辑里选 IP</span></div>
+      <table><thead><tr><th>名称</th><th>地址</th><th>出口 IP</th><th>地区</th><th>类型</th><th style="width:80px">延迟</th><th>谁在用</th><th style="width:170px">操作</th></tr></thead><tbody id="ipBody"></tbody></table>
+      <div class="foot"><span class="sub" id="ipFoot"></span></div>
+    </div>
   </section>
 
   <section data-page="lib" hidden>
@@ -475,7 +485,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS={pending:'待发',"dry-ok":'演练通过',posted:'已发布',failed:'失败'};
-const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],music:['音乐库','剪辑和配乐裂变用的背景音乐：固定配乐优先用；没有固定配乐时，剪辑自动从免版权曲库挑'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
+const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],music:['音乐库','剪辑和配乐裂变用的背景音乐：固定配乐优先用；没有固定配乐时，剪辑自动从免版权曲库挑'],ip:['IP 库','代理线路集中管理：批量导入、检测出口 IP 和地区，账号从这里选一条固定用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
 let S={queue:[],accounts:[],templates:[],envs:[],accounts_state:{}},V=[],qSel=new Set(),vSel=new Set(),page='home',sched={},OV=null;
 
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err on':'on';clearTimeout(t._h);t._h=setTimeout(()=>t.className=err?'err':'',2600)}
@@ -487,7 +497,7 @@ const postedToday=a=>S.queue.filter(i=>i.account===a&&(i.posted_at||'').startsWi
 const busy=()=>!!S.running;
 
 function go(p){page=p;$$('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$$('section[data-page]').forEach(s=>s.hidden=s.dataset.page!==p);
-  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='music')loadMusic();if(p==='home'||p==='set')loadOverview();if(p==='topic')loadTopics();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
+  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='music')loadMusic();if(p==='ip')loadIps();if(p==='home'||p==='set')loadOverview();if(p==='topic')loadTopics();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
 $('#menu').onclick=e=>{const a=e.target.closest('a');if(a)go(a.dataset.p)};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)go(g.dataset.goto)});
 
@@ -754,7 +764,8 @@ function renderAccs(){
     const login=st?(st.ok?`<span class="tag s-posted">已登录</span>`:`<span class="tag s-failed">未登录</span>`)+`<div class="sub">${fmt(st.at)} 检查</div>`:'<span class="tag s-none">未检查</span>';
     const env=S.envs.find(e=>e.name===a.profile);
     const bind=b==='hubstudio'?`<span class="chip">Hubstudio</span> ${esc(a.containerCode||'未填')}`:b==='tkfarm'?`<span class="chip">tk-farm</span> ${a.profile?esc(a.profile)+(env?'':' <span class="sub" style="color:var(--bad)">（没找到）</span>'):'<span style="color:var(--bad)">未绑定</span>'}`:'<span class="chip">内置浏览器</span>';
-    const px=b==='local'?(a.proxy?esc(pxShow(a.proxy)):'<span class="sub">直连</span>'):b==='tkfarm'&&env?`<span class="sub">${esc(env.country)} · 在 tk-farm 里</span>`:'<span class="sub">—</span>';
+    const lp=a.proxy_id&&IPS.find(x=>x.id===a.proxy_id);
+    const px=b==='local'?(a.proxy_id?(lp?`<b style="font-weight:500">${esc(lp.name)}</b><div class="sub">${esc([lp.check.country,lp.check.ip].filter(Boolean).join(' · ')||lp.addr)}</div>`:IPS_OK?'<span style="color:var(--bad)">IP 已被删除</span>':'<span class="sub">…</span>'):a.proxy?esc(pxShow(a.proxy)):'<span class="sub">直连</span>'):b==='tkfarm'&&env?`<span class="sub">${esc(env.country)} · 在 tk-farm 里</span>`:'<span class="sub">—</span>';
     return `<tr data-i="${i}"><td class="sub">${i+1}</td><td><b style="font-weight:500">${esc(a.name)}</b>${st&&st.handle?`<div class="sub">TikTok：@${esc(st.handle)}</div>`:''}<div class="sub">题材：${esc((TP.topics.find(t=>t.name===(a.preset||TP.default))||{}).title||a.preset||TP.default)}</div></td><td>${bind}</td>
       <td>${px}</td>
       <td>${a.daily_limit} 条/天</td><td>${postedToday(a.name)}</td><td>${runway(a)}</td><td>${login}</td>
@@ -773,7 +784,10 @@ $('#accBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[d
   if(act==='check'){if(a.backend==='tkfarm'&&!a.profile)return toast('先编辑账号，绑定一个 tk-farm 环境',1);await post('/api/check',{name:a.name});refresh();go('log')}
 });
 $('#accNew').onclick=()=>editAcc(-1);
-function editAcc(i){const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',profile:'',daily_limit:1,enabled:true};const b=a.backend||'local';
+async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',proxy_id:'',profile:'',daily_limit:1,enabled:true};const b=a.backend||'local';
+  const pxSel=a.proxy_id?a.proxy_id:a.proxy?'__manual':'';
+  const ipOpts=IPS.map(x=>{const others=x.used_by.filter(n=>n!==a.name),c=x.check||{};
+    return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${c.hosting?'　机房':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
   const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
   openDrawer(i>=0?'编辑账号':'新建账号',`
     <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
@@ -781,7 +795,9 @@ function editAcc(i){const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:''
       <option value="local" ${b==='local'?'selected':''}>内置浏览器（推荐，不用装别的软件）</option>
       <option value="tkfarm" ${b==='tkfarm'?'selected':''}>tk-farm（自建环境管理器）</option>
       <option value="hubstudio" ${b==='hubstudio'?'selected':''}>Hubstudio（需付费 API）</option></select></div>
-    <div class="fi" id="aLocal"><label>代理（可选）</label><input class="f" id="aProxy" style="width:100%" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
+    <div class="fi" id="aLocal"><label>代理 IP</label><select class="f" id="aPxSel" style="width:100%"><option value="">直连（不用代理）</option>${ipOpts}<option value="__manual" ${pxSel==='__manual'?'selected':''}>手动填写…</option></select>
+      ${IPS.length?'':'<div class="help">IP 库还是空的：先到左边「IP 库」批量添加，或者选「手动填写」。</div>'}
+      <input class="f" id="aProxy" style="width:100%;margin-top:8px" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
       <div class="help">一个号配一条独立线路，国家和账号地区一致；不填就用本机网络。保存后在列表里点「打开窗口登录」，在弹出的窗口里自己登录 TikTok，登录好关掉窗口即可。</div></div>
     <div class="fi" id="aTk"><label>tk-farm 环境</label><select class="f" id="aProfile" style="width:100%"><option value="">请选择</option>${envOpts}</select>
       <div class="help">${S.envs.length?'环境的代理和登录都在 tk-farm 面板里管理。':'没读到 tk-farm 的环境：在「设置」里填 tk-farm 文件夹位置。'}</div></div>
@@ -791,9 +807,10 @@ function editAcc(i){const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:''
     <div class="fi"><label>每日上限</label><input class="f" id="aLimit" type="number" min="0" max="10" value="${a.daily_limit}" style="width:120px"> <span class="sub">条/天（建议 1 条）</span></div>
     <div class="fi"><label>启用</label><label class="sw"><input type="checkbox" id="aEn" ${a.enabled?'checked':''}><span></span></label><div class="help">停用后自动发布、自动分配成片都会跳过这个账号</div></div>`,
     `<button class="btn" id="aCancel">取消</button><button class="btn pri" id="aSave">保存</button>`);
+  const pxSync=()=>{$('#aProxy').hidden=$('#aPxSel').value!=='__manual'};pxSync();$('#aPxSel').onchange=pxSync;
   const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
   $('#aCancel').onclick=closeDrawer;
-  $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aProxy').value.trim(),profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
+  $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aPxSel').value==='__manual'?$('#aProxy').value.trim():'',proxy_id:/^__manual$|^$/.test($('#aPxSel').value)?'':$('#aPxSel').value,profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
     if(!n.name)return toast('请填账号名',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
@@ -911,6 +928,39 @@ $('#muFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';l
   for(const f of fs){toast(`上传中：${f.name}`);try{const r=await fetch(`/api/music/upload?where=${muWhere}&name=${encodeURIComponent(f.name)}`,{method:'POST',body:f});
     const j=await r.json();if(!r.ok)throw j;ok++}catch(x){toast(`${f.name} 上传失败：${x.error||x}`,1)}}
   toast(`上传完成 ${ok}/${fs.length} 首`);loadMusic()};
+// ---------------- IP 库 ----------------
+var IPS=[],IPS_OK=false;
+async function loadIps(quiet){IPS=(await get('/api/proxies')).items||[];IPS_OK=true;$('#nIp').textContent=IPS.length;if(!quiet)renderIps();if(page==='acc')renderAccs()}
+function renderIps(){
+  $('#ipBody').innerHTML=IPS.map(x=>{const c=x.check||{};
+    const st=c.ok===undefined?'<span class="sub">未检测</span>':c.ok?`<span style="color:#16a34a">${c.ms} ms</span>`:`<span style="color:var(--bad)" title="${esc(c.error||'')}">不通</span>`;
+    const typ=c.ok?(c.hosting?'<span class="chip" style="color:#ad6800;background:#fff7e6;border-color:#ffd591" title="ip-api 判断为机房/服务器 IP">机房</span>':'<span class="chip" style="color:#16a34a;background:#e7f8ee;border-color:#b7ebc6">家宽/移动</span>'):'';
+    return `<tr data-id="${x.id}"><td><b style="font-weight:500">${esc(x.name)}</b>${x.note?`<div class="sub">${esc(x.note)}</div>`:''}</td>
+      <td class="sub">${esc(x.addr)}${x.warn?`<div style="color:#ad6800">⚠ ${esc(x.warn)}</div>`:''}</td>
+      <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}</td>
+      <td>${typ}</td><td>${st}</td>
+      <td>${x.used_by.length?esc(x.used_by.join('、'))+(x.used_by.length>1?' <span style="color:#ad6800" title="同一条线路给多个账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'}</td>
+      <td class="op"><button class="link" data-ip="check">检测</button><button class="link" data-ip="edit">编辑</button><button class="link red" data-ip="del">删除</button></td></tr>`}).join('')
+    ||'<tr><td colspan="8"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
+  const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length).length} 条`}
+function ipAddDlg(){openDrawer('批量添加 IP',`
+  <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
+    <div class="help">支持 http / socks5；IP:端口:用户名:密码 按 http 处理。注意：内置浏览器不支持带密码的 socks5，有密码的请用 http 格式。重复的会自动跳过。</div></div>
+  <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ipChk" checked>添加后马上检测</label></div>`,
+  `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipGo">添加</button>`);
+  $('#ipGo').onclick=async()=>{const t=$('#ipText').value;if(!t.trim())return;$('#ipGo').disabled=true;$('#ipGo').textContent=$('#ipChk').checked?'添加并检测中…':'添加中…';
+    try{await post('/api/proxies/add',{text:t,check:$('#ipChk').checked});closeDrawer();loadIps()}catch(e){$('#ipGo').disabled=false;$('#ipGo').textContent='添加'}}}
+$('#ipAdd').onclick=ipAddDlg;
+$('#ipCheckAll').onclick=async e=>{e.target.disabled=true;e.target.textContent='检测中…';try{await post('/api/proxies/check',{})}finally{e.target.disabled=false;e.target.textContent='全部检测';loadIps()}};
+$('#ipBody').addEventListener('click',async e=>{const b=e.target.closest('[data-ip]');if(!b)return;const id=b.closest('tr').dataset.id,x=IPS.find(y=>y.id===id),k=b.dataset.ip;
+  if(k==='check'){b.textContent='检测中…';await post('/api/proxies/check',{ids:[id]});return loadIps()}
+  if(k==='del'){if(!confirm(`删除 IP「${x.name}」？`))return;await post('/api/proxies/delete',{ids:[id]});return loadIps()}
+  if(k==='edit'){openDrawer('编辑 IP',`<div class="fi"><label>名称</label><input class="f" id="ipN" style="width:100%" value="${esc(x.name)}"></div>
+    <div class="fi"><label>地址</label><input class="f" id="ipU" style="width:100%" placeholder="${esc(x.addr)}"><div class="help">留空 = 不改（密码不会显示出来）</div></div>
+    <div class="fi"><label>备注</label><input class="f" id="ipNote" style="width:100%" value="${esc(x.note||'')}" placeholder="比如：到期时间、供应商"></div>`,
+    `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipSave">保存</button>`);
+    $('#ipSave').onclick=async()=>{await post('/api/proxies/update',{id,name:$('#ipN').value,note:$('#ipNote').value,url:$('#ipU').value.trim()});closeDrawer();loadIps()}}});
+loadIps(1);
 function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];
