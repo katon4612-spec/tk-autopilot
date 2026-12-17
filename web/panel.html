@@ -629,7 +629,7 @@ async function loadMats(){const r=await get('/api/materials');M=r.items||[];$('#
   renderMats()}
 function matList(){const au=$('#mAuthor').value,res=$('#mRes').value,days=+$('#mDate').value,kw=$('#mSearch').value.trim().toLowerCase();
   const since=days?new Date(new Date().setHours(0,0,0,0)).getTime()/1000-(days-1)*86400:0;
-  return M.filter(m=>(!au||m.author===au)&&(!res||(res==='hd'?Math.min(m.w,m.h)>=1080:Math.min(m.w,m.h)<1080))&&(!since||m.t>=since)
+  return M.filter(m=>(!au||m.author===au)&&(!res||!m.w||(res==='hd'?Math.min(m.w,m.h)>=1080:Math.min(m.w,m.h)<1080))&&(!since||m.t>=since)
     &&(mF.mark===''||(mF.mark==='none'?!m.mark:m.mark===mF.mark))&&(!kw||(m.author+' '+m.code).toLowerCase().includes(kw))).sort((a,b)=>$('#mSort').value==='score'?(b.score??-1)-(a.score??-1):b.t-a.t)}
 function renderMats(){
   const today=new Date(new Date().setHours(0,0,0,0)).getTime()/1000,hd=M.filter(m=>Math.min(m.w,m.h)>=1080);
@@ -639,7 +639,7 @@ function renderMats(){
   const L=matList(),show=L.slice(0,mShow);
   $('#mGrid').innerHTML=show.map(m=>{const s=Math.min(m.w,m.h),sel=mSel.has(m.code);
     return `<div class="v ${sel?'sel':''} ${m.mark==='bad'||m.mark==='used'?'dim':''}" data-c="${esc(m.code)}" data-f="${esc(m.file)}">
-    <span class="cb">${sel?'✓':''}</span>${s?`<span class="res ${s>=1080?'hd':''}">${s>=1440?'2K':s>=1080?'1080P':s+'P'}</span>`:''}
+    <span class="cb">${sel?'✓':''}</span>${s?`<span class="res ${s>=1080?'hd':''}">${s>=1440?'2K':s>=1080?'1080P':s+'P'}</span>`:`<span class="res" title="点「分析新素材」后显示清晰度和评分">待分析</span>`}
     <img loading="lazy" src="/mthumb?f=${encodeURIComponent(m.file)}">
     ${m.mark?`<span class="mk ${m.mark}" title="${esc(m.used_in)}">${MK[m.mark]}</span>`:''}${m.score!=null?`<span class="score" title="画面评分（清晰度+分辨率+外观）· 外观 ${m.look??''}">${m.score}</span>`:''}
     <a class="ig" href="https://www.instagram.com/p/${encodeURIComponent(m.code)}/" target="_blank" title="打开 Instagram 原帖" data-ig>IG</a>
@@ -657,7 +657,7 @@ async function uploadMats(files){files=[...files].filter(f=>/\.(mp4|mov|mkv|webm
   for(const [i,f] of files.entries()){toast(`上传中 ${i+1}/${files.length}：${f.name}（${(f.size/1048576).toFixed(0)}MB）`);
     try{const r=await fetch(`/api/materials/upload?group=${encodeURIComponent(g.trim())}&name=${encodeURIComponent(f.name)}`,{method:'POST',body:f});
       const j=await r.json();if(!r.ok)throw j;ok++}catch(e){toast(`${f.name} 上传失败：${e.error||e}`,1)}}
-  await loadMats();toast(`上传完成 ${ok}/${files.length} 个。点「分析新素材」后就能用来剪辑`)}
+  await loadMats();toast(`上传完成 ${ok}/${files.length} 个，正在分析…`);if(ok)task(['analyze'],'分析新素材').catch(()=>{})}
 $('#mUpBtn').onclick=()=>$('#mUpFile').click();
 $('#mUpFile').onchange=e=>{uploadMats(e.target.files);e.target.value=''};
 {const sec=document.querySelector('[data-page="mat"]');
