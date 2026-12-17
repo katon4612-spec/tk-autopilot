@@ -1,6 +1,7 @@
 """IP 库：集中管理代理线路，账号从库里选一条（account.proxy_id）。
 
-- 支持的写法（一行一条）：socks5://用户名:密码@IP:端口、http://IP:端口、IP:端口:用户名:密码、IP:端口
+- 支持的写法（一行一条）：socks5://用户名:密码@IP:端口、http://IP:端口、IP:端口:用户名:密码、IP:端口，
+  以及节点分享链接 vless:// vmess:// trojan:// ss:// hysteria2:// hy2:// tuic://（本机用 sing-box 内核转成代理端口）
 - 检测：经代理访问 ip-api.com，看能不能通、出口 IP、国家/城市、运营商、是不是机房 IP、延迟
 - 一个账号固定用一条线路；同一条线路给多个账号用时面板会提醒
 数据存在 data/proxies.json（不进 git）。只给「内置浏览器」类型的账号用；tk-farm / Hubstudio 的代理在各自软件里管。
@@ -11,7 +12,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import requests
 
-from . import core
+from . import core, nodes
 
 FILE = core.DATA / "proxies.json"
 SCHEMES = ("http", "https", "socks5", "socks5h")
@@ -30,6 +31,12 @@ def normalize(line):
     s = (line or "").strip()
     if not s or s.startswith("#"):
         return None
+    if nodes.is_node(s):
+        try:
+            nodes.parse_node(s)
+            return s
+        except ValueError:
+            return None
     if "://" not in s:
         parts = s.split(":")
         if len(parts) >= 4 and parts[1].isdigit():      # host:port:user:pass（密码里可以有 : 和 @）
@@ -51,8 +58,22 @@ def normalize(line):
     return s
 
 
+def node_error(line):
+    """节点链接为什么认不出（给用户看）"""
+    try:
+        nodes.parse_node(line.strip())
+        return ""
+    except ValueError as e:
+        return str(e)
+
+
 def mask(url):
     """显示用：去掉密码"""
+    if nodes.is_node(url):
+        try:
+            return nodes.node_summary(url)
+        except ValueError:
+            return url.split("://", 1)[0] + "://…"
     u = urlsplit(url)
     user = f"{unquote(u.username)}:***@" if u.username else ""
     return f"{u.scheme}://{user}{u.hostname}:{u.port}"
@@ -73,8 +94,11 @@ def add_lines(text):
                 name, line = first, rest
         url = normalize(line)
         if not url:
-            bad.append(raw.strip()[:60])
+            why = node_error(line) if nodes.is_node(line) else ""
+            bad.append(raw.strip()[:40] + (f"（{why}）" if why else ""))
             continue
+        if not name and nodes.is_node(url):
+            name = (nodes.parse_node(url)[1] or "")[:30]
         if url in have:
             continue
         items.append({"id": uuid.uuid4().hex[:8], "name": name or f"IP{len(items) + 1:02d}", "url": url, "note": "",
@@ -108,6 +132,8 @@ def usage(cfg):
 
 
 def warnings(url):
+    if nodes.is_node(url):
+        return ""
     u = urlsplit(url)
     if u.scheme.startswith("socks5") and u.username:
         return "内置浏览器（Chromium）不支持带密码的 socks5，账号用不了；请向代理商要 http 格式"
@@ -115,10 +141,18 @@ def warnings(url):
 
 
 def check_one(p, timeout=15):
-    url = p["url"]
+    res = {"at": int(time.time())}
+    try:
+        with nodes.local_proxy(p["url"], "check_" + p["id"]) as url:
+            return _check_via(p, url, res, timeout)
+    except Exception as e:                       # 节点内核下载/启动失败
+        res.update(ok=False, error=str(e)[:160])
+        return res
+
+
+def _check_via(p, url, res, timeout):
     req = url.replace("socks5://", "socks5h://", 1)        # 让代理端解析域名
     r0 = time.time()
-    res = {"at": int(time.time())}
     try:
         r = requests.get("http://ip-api.com/json/?fields=status,message,country,countryCode,regionName,city,isp,org,query,hosting,proxy",
                          proxies={"http": req, "https": req}, timeout=timeout)
@@ -138,8 +172,10 @@ def check_one(p, timeout=15):
             msg = "超时：代理太慢或者连不上"
         elif any(k in msg for k in ("ProxyError", "SOCKSHTTP", "Connection refused", "NewConnectionError", "积极拒绝", "无法连接")):
             msg = "连不上代理：地址/端口不对，或者这条线路挂了"
+        if nodes.is_node(p["url"]) and not msg.startswith(("用户名", "超时", "缺少")):
+            msg = "节点连不上：服务器/端口/密码不对，或者节点挂了（台湾、大陆网络有些节点要换线路）"
         res.update(ok=False, error=msg[:160])
-    w = warnings(url)
+    w = warnings(p["url"])
     if w:
         res["warn"] = w
     return res

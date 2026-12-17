@@ -485,7 +485,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS={pending:'待发',"dry-ok":'演练通过',posted:'已发布',failed:'失败'};
-const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],music:['音乐库','剪辑和配乐裂变用的背景音乐：固定配乐优先用；没有固定配乐时，剪辑自动从免版权曲库挑'],ip:['IP 库','代理线路集中管理：批量导入、检测出口 IP 和地区，账号从这里选一条固定用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
+const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],music:['音乐库','剪辑和配乐裂变用的背景音乐：固定配乐优先用；没有固定配乐时，剪辑自动从免版权曲库挑'],ip:['IP 库','代理和节点集中管理（http / socks5 / vless / vmess / trojan / ss / hy2 / tuic）：批量导入、检测出口 IP 和地区，账号从这里选一条固定用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
 let S={queue:[],accounts:[],templates:[],envs:[],accounts_state:{}},V=[],qSel=new Set(),vSel=new Set(),page='home',sched={},OV=null;
 
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err on':'on';clearTimeout(t._h);t._h=setTimeout(()=>t.className=err?'err':'',2600)}
@@ -944,8 +944,8 @@ function renderIps(){
     ||'<tr><td colspan="8"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
   const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length).length} 条`}
 function ipAddDlg(){openDrawer('批量添加 IP',`
-  <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
-    <div class="help">支持 http / socks5；IP:端口:用户名:密码 按 http 处理。注意：内置浏览器不支持带密码的 socks5，有密码的请用 http 格式。重复的会自动跳过。</div></div>
+  <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\nvless://…　hy2://…　vmess://…　trojan://…　ss://…　tuic://…\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
+    <div class="help">支持 http / socks5；IP:端口:用户名:密码 按 http 处理。也支持节点分享链接（vless / vmess / trojan / ss / hysteria2(hy2) / tuic），软件会用 sing-box 内核在本机转一下，第一次用会自动下载内核（约 15MB）。注意：内置浏览器不支持带密码的 socks5，有密码的请用 http 格式。重复的会自动跳过。</div></div>
   <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ipChk" checked>添加后马上检测</label></div>`,
   `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipGo">添加</button>`);
   $('#ipGo').onclick=async()=>{const t=$('#ipText').value;if(!t.trim())return;$('#ipGo').disabled=true;$('#ipGo').textContent=$('#ipChk').checked?'添加并检测中…':'添加中…';

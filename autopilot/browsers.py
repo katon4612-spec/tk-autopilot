@@ -52,20 +52,23 @@ def with_local(cfg, acc, fn, headless=False):
     d = ACC_DIR / safe(acc["name"])
     d.mkdir(parents=True, exist_ok=True)
     kw = {"headless": headless, "viewport": {"width": 1366, "height": 900}}
-    from . import proxies
-    px = proxy_arg(proxies.resolve(acc))
-    if px:
-        kw["proxy"] = px
-    with sync_playwright() as pw:
-        ctx = pw.chromium.launch_persistent_context(str(d), **kw)
-        log(f"已打开 {acc['name']} 的浏览器环境" + (f"（代理 {px['server']}）" if px else ""))
-        try:
-            return fn(ctx)
-        finally:
+    from . import proxies, nodes
+    raw = proxies.resolve(acc)
+    with nodes.local_proxy(raw, "acc_" + safe(acc["name"])) as purl:      # 节点链接：本机起 sing-box，账号用完停掉
+        px = proxy_arg(purl)
+        if px:
+            kw["proxy"] = px
+        with sync_playwright() as pw:
+            ctx = pw.chromium.launch_persistent_context(str(d), **kw)
+            shown = proxies.mask(raw) if raw else ""
+            log(f"已打开 {acc['name']} 的浏览器环境" + (f"（代理 {shown}）" if shown else ""))
             try:
-                ctx.close()
-            except Exception:
-                pass
+                return fn(ctx)
+            finally:
+                try:
+                    ctx.close()
+                except Exception:
+                    pass
 
 
 def open_for_login(cfg, acc, url="https://www.tiktok.com/login"):
