@@ -16,6 +16,7 @@
   "edit": {
     "template": "outfit6",
     "source": "all",
+    "min_short_side": 720,
     "min_pink": 0,
     "same_author": true,
     "allow_reuse": true,
@@ -93,7 +94,7 @@
   "pinned_comments": ["Which color next? 👇", "Part {n}? 👇🔥", "Size questions? Ask below 👇", "Rate the fit 1-10 👇"],
   "rules": [
     "只用自己拍的产品实拍素材；按款建文件夹，一条视频只出现一个款（或一套搭配）",
-    "竖屏拍，1080P 及以上；每段素材拍一个完整动作（走过来、转身、特写各一段）",
+    "竖屏拍，720P 及以上（最好 1080P）；每段素材拍一个完整动作（走过来、转身、特写各一段）",
     "颜色要真实，调色只做轻微处理，不要让衣服偏色",
     "文案不写价格、折扣和没法保证的说法（如“最便宜”“100% 纯棉”除非确实如此）"
   ]
