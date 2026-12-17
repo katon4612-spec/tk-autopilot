@@ -1,5 +1,5 @@
 """网页面板：http://127.0.0.1:8767 （只监听本机）"""
-import json, mimetypes, os, pathlib, re, subprocess, sys, threading, time, webbrowser
+import json, mimetypes, os, pathlib, re, shutil, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs, unquote
 
@@ -150,9 +150,63 @@ def topic_api(path, body):
     raise ValueError("未知操作")
 
 
+def music_dirs(c):
+    from . import variants
+    return {"fixed": core.music_dir(c), "lib": variants.music_folder(c)}
+
+
+def music_api(path, body, c):
+    """音乐库：fixed = 题材的固定配乐（剪辑优先用）；lib = 免版权曲库（配乐裂变用，固定配乐为空时剪辑也从这里挑 CC0 的）"""
+    from . import music
+    d = music_dirs(c)
+    if path == "/api/music":
+        credits = music.load_credits(c)
+        used = core.read_json(core.tdata() / "music_used.json", {})
+        songs = lambda k: sorted((p for p in d[k].iterdir() if p.suffix.lower() in editor.AUDIO_EXT), key=lambda p: p.name)
+        lib = []
+        for p in songs("lib"):
+            cr = credits.get(p.name) or {}
+            lib.append({"name": p.name, "size": p.stat().st_size, "title": cr.get("title") or p.stem, "creator": cr.get("creator", ""),
+                        "license": cr.get("license", ""), "url": cr.get("foreign_landing_url", ""), "source": cr.get("source", ""),
+                        "need_credit": cr.get("license") in music.NEED_CREDIT, "used": len(used.get(p.name) or [])})
+        pr = core.load_preset(c)
+        return {"fixed": [{"name": p.name, "size": p.stat().st_size} for p in songs("fixed")], "lib": lib,
+                "fixed_dir": str(d["fixed"]), "lib_dir": str(d["lib"]), "topic_title": pr.get("title", ""),
+                "keywords": pr.get("music_keywords") or (c.get("music_fetch") or {}).get("keywords", "")}
+    name = safe_name(body.get("name"))
+    if path == "/api/music/fix":
+        src = d["lib"] / name
+        if not src.exists():
+            raise ValueError("曲库里没有这首歌")
+        shutil.copy2(src, d["fixed"] / name)
+        return {"msg": "已设为固定配乐：以后剪辑都用固定配乐里的歌（有多首就随机挑）"}
+    if path == "/api/music/delete":
+        where = body.get("where")
+        if where not in d:
+            raise ValueError("位置不对")
+        f = d[where] / name
+        for i in range(6):                 # 刚试听过的歌可能还被占着，等一下再删
+            try:
+                if f.exists():
+                    f.unlink()
+                break
+            except PermissionError:
+                if i == 5:
+                    raise ValueError("这首歌正在被使用（试听或剪辑中），停一下再删")
+                time.sleep(0.5)
+        if where == "lib":
+            cr = music.load_credits(c)
+            if cr.pop(name, None) is not None:
+                core.write_json(music.credits_path(c), cr)
+        return {"msg": "已删除"}
+    raise ValueError("未知接口")
+
+
 def api(path, body):
     if path.startswith("/api/topic"):
         return topic_api(path, body)
+    if path.startswith("/api/music"):
+        return music_api(path, body, core.load_cfg())
     c = core.load_cfg()
     if path == "/api/state":
         return {"accounts": c["accounts"], "templates": c.get("caption_templates", []) if core.is_default_topic()
@@ -312,7 +366,7 @@ def api(path, body):
     raise ValueError("未知接口")
 
 
-GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics", "/api/update/check")
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics", "/api/update/check", "/api/music")
 
 
 class H(BaseHTTPRequestHandler):
@@ -376,6 +430,24 @@ class H(BaseHTTPRequestHandler):
         while dest.exists():
             dest = d / f"{pathlib.Path(name).stem}_{k}{pathlib.Path(name).suffix}"
             k += 1
+        self.receive(dest)
+        if group:
+            materials.import_folders(core.materials_dir(core.load_cfg()))
+        return {"msg": "ok", "file": dest.name}
+
+    def upload_music(self, q):
+        c = core.load_cfg()
+        name = materials.SAFE_RE.sub("_", pathlib.Path((q.get("name") or [""])[0]).name).strip().lstrip(".")
+        if not name or pathlib.Path(name).suffix.lower() not in editor.AUDIO_EXT:
+            raise ValueError(f"只能上传音乐文件（{' '.join(editor.AUDIO_EXT)}）：{name}")
+        d = music_dirs(c).get((q.get("where") or ["fixed"])[0])
+        if not d:
+            raise ValueError("位置不对")
+        self.receive(d / name)
+        return {"msg": "ok", "file": name}
+
+    def receive(self, dest):
+        """把请求体（文件本身）存成 dest，先写 .part 再改名"""
         left = int(self.headers.get("Content-Length") or 0)
         tmp = dest.with_name(dest.name + ".part")
         try:
@@ -390,9 +462,6 @@ class H(BaseHTTPRequestHandler):
         finally:
             if tmp.exists():
                 tmp.unlink()
-        if group:
-            materials.import_folders(core.materials_dir(core.load_cfg()))
-        return {"msg": "ok", "file": dest.name}
 
     def req_topic(self):
         """面板当前查看的题材存在 cookie 里（缩略图、视频链接也能带上）"""
@@ -417,6 +486,11 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/mvideo":
                 f = safe_name(qs["f"][0])
                 return self.send_file(core.materials_dir(c) / f, "video/webm" if f.lower().endswith((".mkv", ".webm")) else "video/mp4")
+            if u.path == "/maudio":
+                d = music_dirs(c).get((qs.get("w") or [""])[0])
+                if not d:
+                    return self.send(404, {"error": "位置不对"})
+                return self.send_file(d / safe_name(qs["f"][0]))
             if u.path == "/video":
                 return self.send_file(core.output_dir(c) / safe_name(qs["f"][0]), "video/mp4")
             if u.path == "/sheet":
@@ -434,9 +508,10 @@ class H(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self.send(403, {"error": "forbidden"})
-        if u.path == "/api/materials/upload":
+        if u.path in ("/api/materials/upload", "/api/music/upload"):
             try:
-                self.send(200, self.upload(parse_qs(u.query)))
+                q = parse_qs(u.query)
+                self.send(200, self.upload(q) if u.path == "/api/materials/upload" else self.upload_music(q))
             except Exception as e:
                 self.send(400, {"error": str(e)})
             return

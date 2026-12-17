@@ -249,6 +249,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
     <a data-p="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>发布队列<span class="n" id="nQueue">0</span></a>
     <a data-p="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>数据统计</a>
     <a data-p="mat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>素材库<span class="n" id="nMat">·</span></a>
+    <a data-p="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>音乐库<span class="n" id="nMusic">·</span></a>
     <a data-p="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>成片库<span class="n" id="nLib">0</span></a>
     <a data-p="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>账号管理<span class="n" id="nAcc">0</span></a>
     <a data-p="tpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z M8 9h8M8 13h8M8 17h5"/></svg>文案模板</a>
@@ -324,7 +325,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
       <div class="toolbar">
         <div class="seg" id="mMark"><a data-m="" class="on">全部</a><a data-m="none">未标记</a><a data-m="good">⭐ 候选</a><a data-m="used">✔ 已用</a><a data-m="bad">✖ 不要</a></div>
         <select class="f" id="mAuthor"></select>
-        <select class="f" id="mRes"><option value="">全部清晰度</option><option value="hd" selected>1080P 及以上</option><option value="sd">720P 及以下</option></select>
+        <select class="f" id="mRes"><option value="" selected>全部清晰度</option><option value="hd">1080P 及以上</option><option value="sd">720P 及以下</option></select>
         <select class="f" id="mDate"><option value="">全部日期</option><option value="1">今天下载</option><option value="3">最近 3 天</option><option value="7">最近 7 天</option></select>
         <select class="f" id="mSort"><option value="t">按下载时间</option><option value="score">按画面评分</option></select>
         <span class="sp"></span><button class="btn pri" id="mUpBtn" title="也可以直接把视频文件拖到这个页面">＋ 上传素材</button><input type="file" id="mUpFile" accept="video/*,.mkv" multiple hidden><button class="btn line" id="mAnalyze">分析新素材</button>
@@ -341,6 +342,24 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
       <div class="grid mgrid" id="mGrid"></div>
       <div class="foot"><span id="mFoot"></span><span class="sp"></span><button class="btn" id="mMore">加载更多</button></div>
     </div>
+  </section>
+
+  <section data-page="music" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="toolbar"><b>固定配乐</b><span class="sub" id="muFixHelp"></span><span class="sp"></span>
+        <button class="btn pri" id="muUpFix">＋ 上传自己的歌</button></div>
+      <table><thead><tr><th style="width:60px">试听</th><th>文件</th><th style="width:90px">大小</th><th style="width:120px">操作</th></tr></thead><tbody id="muFix"></tbody></table>
+    </div>
+    <div class="card">
+      <div class="toolbar"><b>免版权曲库</b><span class="sub" id="muLibN"></span><span class="sp"></span>
+        <input class="f" id="muKw2" placeholder="关键词，逗号分开" style="width:260px"><input class="f" id="muN2" type="number" min="1" max="50" value="10" style="width:70px">
+        <label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="muCc02">只要 CC0</label>
+        <button class="btn pri" id="muFetch">下载免版权音乐</button><button class="btn line" id="muUpLib">＋ 上传到曲库</button></div>
+      <table><thead><tr><th style="width:60px">试听</th><th>歌名 / 作者</th><th style="width:130px">授权</th><th style="width:80px">配过几条</th><th style="width:220px">操作</th></tr></thead><tbody id="muLib"></tbody></table>
+      <div class="foot"><span class="sub" id="muLibDir"></span></div>
+    </div>
+    <input type="file" id="muFile" accept="audio/*,.m4a,.flac,.ogg" multiple hidden>
+    <audio id="muPlayer" hidden></audio>
   </section>
 
   <section data-page="lib" hidden>
@@ -455,7 +474,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS={pending:'待发',"dry-ok":'演练通过',posted:'已发布',failed:'失败'};
-const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
+const PAGES={home:['流水线','搜集素材 → 下载 → 分析 → 自动剪辑 → 发布，可以分步点，也可以一键全跑'],set:['设置','题材预设、剪辑参数、流水线步骤、文件夹位置'],queue:['发布队列','视频按顺序发布，每个账号每天最多发「每日上限」条'],stats:['数据统计','每个账号的播放、点赞、粉丝和每条作品的表现（每天自动发布时会顺带同步）'],mat:['素材库','下载好的原始素材：右下角数字是画面评分；标「候选」的会优先用，标「不要」的不会用'],music:['音乐库','剪辑和配乐裂变用的背景音乐：固定配乐优先用；没有固定配乐时，剪辑自动从免版权曲库挑'],lib:['成片库','成片文件夹里的视频，选中后加入发布队列'],acc:['账号管理','多个 TikTok 账号，每个账号一个独立的浏览器环境'],tpl:['文案模板','当前题材的整句文案：自动配文案时和「题材」里的文案裂变词库混着用'],topic:['题材','不同内容（小猪、柯基……）各一套：搜什么、怎么筛、文案怎么写、配什么歌'],sched:['定时','每天固定时间自动跑流水线；TikTok 定时公开'],log:['运行日志','']};
 let S={queue:[],accounts:[],templates:[],envs:[],accounts_state:{}},V=[],qSel=new Set(),vSel=new Set(),page='home',sched={},OV=null;
 
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err on':'on';clearTimeout(t._h);t._h=setTimeout(()=>t.className=err?'err':'',2600)}
@@ -467,7 +486,7 @@ const postedToday=a=>S.queue.filter(i=>i.account===a&&(i.posted_at||'').startsWi
 const busy=()=>!!S.running;
 
 function go(p){page=p;$$('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$$('section[data-page]').forEach(s=>s.hidden=s.dataset.page!==p);
-  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='home'||p==='set')loadOverview();if(p==='topic')loadTopics();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
+  $('#title').textContent=PAGES[p][0];$('#desc').textContent=PAGES[p][1];if(p==='lib')loadVideos();if(p==='sched')loadSched();if(p==='stats')loadStats();if(p==='mat')loadMats();if(p==='music')loadMusic();if(p==='home'||p==='set')loadOverview();if(p==='topic')loadTopics();if(p==='log'){const l=$('#log');l.scrollTop=l.scrollHeight}}
 $('#menu').onclick=e=>{const a=e.target.closest('a');if(a)go(a.dataset.p)};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)go(g.dataset.goto)});
 
@@ -846,6 +865,41 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-up]'
     const r=await post('/api/update/start',{},1);toast(r.msg);
     document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;background:rgba(15,23,42,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:9999">正在更新…装完会自动打开新的面板窗口，这个页面可以关掉</div>')}});
 setTimeout(()=>checkUpdate(false),1500);
+// ---------------- 音乐库 ----------------
+let MU=null,muWhere='fixed',muPlaying='';
+const kb=n=>(n/1048576).toFixed(1)+'MB';
+async function loadMusic(){MU=await get('/api/music');$('#nMusic').textContent=MU.fixed.length+MU.lib.length;
+  if(!$('#muKw2').value)$('#muKw2').value=MU.keywords||'';renderMusic()}
+function playBtn(w,n){const on=muPlaying===w+'/'+n;return `<button class="btn sm ${on?'pri':''}" data-mu-play="${w}" data-n="${esc(n)}">${on?'■':'▶'}</button>`}
+function renderMusic(){if(!MU)return;
+  $('#muFixHelp').textContent=MU.fixed.length?`　剪辑统一用这里的歌（${MU.fixed.length>1?'多首随机挑':'就这一首'}）`:'　空着 → 剪辑时自动从下面的免版权曲库随机挑 CC0 的歌（曲库也空就自动下载）';
+  $('#muFix').innerHTML=MU.fixed.map(m=>`<tr><td>${playBtn('fixed',m.name)}</td><td>${esc(m.name)}</td><td class="sub">${kb(m.size)}</td>
+    <td><button class="link" data-mu-del="fixed" data-n="${esc(m.name)}">删除</button></td></tr>`).join('')||`<tr><td colspan="4"><div class="empty" style="padding:18px">还没有固定配乐</div></td></tr>`;
+  $('#muLibN').textContent=`　${MU.lib.length} 首 · 当前题材：${MU.topic_title}`;$('#muLibDir').textContent='文件夹：'+MU.lib_dir;
+  const fixed=new Set(MU.fixed.map(m=>m.name));
+  $('#muLib').innerHTML=MU.lib.map(m=>`<tr><td>${playBtn('lib',m.name)}</td>
+    <td><div>${esc(m.title)}</div><div class="sub">${esc(m.creator||'')}${m.source?' · '+esc(m.source):''}${m.url?` · <a class="link" href="${esc(m.url)}" target="_blank" rel="noopener">原页面</a>`:''}</div></td>
+    <td>${m.license?`<span class="chip" style="${m.need_credit?'color:#ad6800;background:#fff7e6;border-color:#ffd591':'color:#16a34a;background:#e7f8ee;border-color:#b7ebc6'}">${m.license==='cc0'?'CC0 免署名':m.license==='pdm'?'公有领域':'CC '+esc(m.license.toUpperCase())+' 需署名'}</span>`:'<span class="sub">自己上传</span>'}</td>
+    <td class="sub">${m.used||0}</td>
+    <td>${fixed.has(m.name)?'<span class="sub">已是固定配乐</span>':`<button class="btn sm" data-mu-fix data-n="${esc(m.name)}" ${m.need_credit?'title="CC BY 的歌要署名：固定配乐剪出的视频文案不会自动加署名，建议用 CC0 的"':''}>设为固定配乐</button>`}
+      <button class="link" data-mu-del="lib" data-n="${esc(m.name)}">删除</button></td></tr>`).join('')
+    ||`<tr><td colspan="5"><div class="empty" style="padding:18px">曲库是空的：填关键词点「下载免版权音乐」，或者等剪辑时自动下载</div></td></tr>`}
+$('[data-page="music"]').addEventListener('click',async e=>{const t=e.target.closest('button,a');if(!t)return;const n=t.dataset.n;
+  if(t.dataset.muPlay){const pl=$('#muPlayer'),k=t.dataset.muPlay+'/'+n;
+    if(muPlaying===k){pl.pause();muPlaying=''}else{pl.src=`/maudio?w=${t.dataset.muPlay}&f=${encodeURIComponent(n)}`;pl.play();muPlaying=k}
+    pl.onended=()=>{muPlaying='';renderMusic()};renderMusic();return}
+  if(t.dataset.muFix!==undefined){await post('/api/music/fix',{name:n});return loadMusic()}
+  if(t.dataset.muDel){if(!confirm(`删除「${n}」？${t.dataset.muDel==='fixed'?'\n（只删固定配乐里的这一份；如果是从曲库设的，曲库里还在）':''}`))return;
+    const pl=$('#muPlayer');pl.pause();pl.removeAttribute('src');pl.load();muPlaying='';
+    await post('/api/music/delete',{name:n,where:t.dataset.muDel});return loadMusic()}});
+$('#muFetch').onclick=async()=>{const kw=$('#muKw2').value.trim();if(!kw)return toast('先填关键词',1);
+  const args=['music',kw,'-n',String(+$('#muN2').value||10)];if($('#muCc02').checked)args.push('--cc0-only');await task(args,'下载音乐 '+kw)};
+$('#muUpFix').onclick=()=>{muWhere='fixed';$('#muFile').click()};
+$('#muUpLib').onclick=()=>{muWhere='lib';$('#muFile').click()};
+$('#muFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let ok=0;
+  for(const f of fs){toast(`上传中：${f.name}`);try{const r=await fetch(`/api/music/upload?where=${muWhere}&name=${encodeURIComponent(f.name)}`,{method:'POST',body:f});
+    const j=await r.json();if(!r.ok)throw j;ok++}catch(x){toast(`${f.name} 上传失败：${x.error||x}`,1)}}
+  toast(`上传完成 ${ok}/${fs.length} 首`);loadMusic()};
 function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];

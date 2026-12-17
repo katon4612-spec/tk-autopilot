@@ -45,7 +45,7 @@ def pick_music(cfg):
         log(f"  找不到配乐 {want}")
     files = sorted(p for p in d.iterdir() if p.suffix.lower() in AUDIO_EXT)
     if files:
-        return files[0]
+        return random.choice(files)          # 固定配乐有多首就随机挑；只有一首（比如小猪的原曲）就一直用它
     return free_music(cfg)
 
 
