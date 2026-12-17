@@ -354,7 +354,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
       <div class="toolbar"><b>免版权曲库</b><span class="sub" id="muLibN"></span><span class="sp"></span>
         <input class="f" id="muKw2" placeholder="关键词，逗号分开" style="width:260px"><input class="f" id="muN2" type="number" min="1" max="50" value="10" style="width:70px">
         <label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="muCc02">只要 CC0</label>
-        <button class="btn pri" id="muFetch">下载免版权音乐</button><button class="btn line" id="muUpLib">＋ 上传到曲库</button></div>
+        <select class="f" id="muSrc" title="从哪里下载"><option value="openverse">Openverse 曲库</option><option value="jamendo">Jamendo</option></select><button class="btn pri" id="muFetch">下载免版权音乐</button><button class="btn line" id="muUpLib">＋ 上传到曲库</button></div>
       <div class="toolbar" style="padding-top:0;flex-wrap:wrap;gap:6px"><span class="sub">热门风格，一键下载：</span><span id="muStyles"></span></div>
       <table><thead><tr><th style="width:60px">试听</th><th>歌名 / 作者</th><th style="width:130px">授权</th><th style="width:80px">配过几条</th><th style="width:220px">操作</th></tr></thead><tbody id="muLib"></tbody></table>
       <div class="foot"><span class="sub" id="muLibDir"></span></div>
@@ -880,7 +880,7 @@ function renderMusic(){if(!MU)return;
   const fixed=new Set(MU.fixed.map(m=>m.name));
   $('#muLib').innerHTML=MU.lib.map(m=>`<tr><td>${playBtn('lib',m.name)}</td>
     <td><div>${esc(m.title)}</div><div class="sub">${esc(m.creator||'')}${m.source?' · '+esc(m.source):''}${m.url?` · <a class="link" href="${esc(m.url)}" target="_blank" rel="noopener">原页面</a>`:''}</div></td>
-    <td>${m.license?`<span class="chip" style="${m.need_credit?'color:#ad6800;background:#fff7e6;border-color:#ffd591':'color:#16a34a;background:#e7f8ee;border-color:#b7ebc6'}">${m.license==='cc0'?'CC0 免署名':m.license==='pdm'?'公有领域':'CC '+esc(m.license.toUpperCase())+' 需署名'}</span>`:'<span class="sub">自己上传</span>'}</td>
+    <td>${m.source==='jamendo'?'<div class="sub">Jamendo</div>':''}${m.license?`<span class="chip" style="${m.need_credit?'color:#ad6800;background:#fff7e6;border-color:#ffd591':'color:#16a34a;background:#e7f8ee;border-color:#b7ebc6'}">${m.license==='cc0'?'CC0 免署名':m.license==='pdm'?'公有领域':'CC '+esc(m.license.toUpperCase())+' 需署名'}</span>`:'<span class="sub">自己上传</span>'}</td>
     <td class="sub">${m.used||0}</td>
     <td>${fixed.has(m.name)?'<span class="sub">已是固定配乐</span>':`<button class="btn sm" data-mu-fix data-n="${esc(m.name)}" ${m.need_credit?'title="CC BY 的歌要署名：固定配乐剪出的视频文案不会自动加署名，建议用 CC0 的"':''}>设为固定配乐</button>`}
       <button class="link" data-mu-del="lib" data-n="${esc(m.name)}">删除</button></td></tr>`).join('')
@@ -899,9 +899,12 @@ const MU_STYLES=[['Phonk','phonk, drift phonk'],['Trap','trap beat'],['Afrobeat'
   ['Pop','upbeat pop, pop beat'],['R&B','rnb beat, smooth groove'],['Reggaeton','reggaeton, latin beat'],['Cinematic','cinematic, epic trailer']];
 $('#muStyles').innerHTML=MU_STYLES.map(([n,k])=>`<button class="btn sm" data-style="${esc(k)}" title="关键词：${esc(k)}">${esc(n)}</button>`).join(' ');
 $('#muStyles').onclick=async e=>{const b=e.target.closest('[data-style]');if(!b)return;const kw=b.dataset.style;$('#muKw2').value=kw;
-  const args=['music',kw,'-n',String(+$('#muN2').value||10)];if($('#muCc02').checked)args.push('--cc0-only');await task(args,`下载音乐（${b.textContent}风格）`)};
+  await muDownload(kw,`下载音乐（${b.textContent}风格）`)};
 $('#muFetch').onclick=async()=>{const kw=$('#muKw2').value.trim();if(!kw)return toast('先填关键词',1);
-  const args=['music',kw,'-n',String(+$('#muN2').value||10)];if($('#muCc02').checked)args.push('--cc0-only');await task(args,'下载音乐 '+kw)};
+  await muDownload(kw,'下载音乐 '+kw)};
+async function muDownload(kw,desc){const src=$('#muSrc').value,args=['music',kw,'-n',String(+$('#muN2').value||10),'--source',src];
+  if(src==='jamendo'){if(!MU.jamendo)return toast('先到「设置」→「Jamendo」填 Client ID',1)}else if($('#muCc02').checked)args.push('--cc0-only');
+  await task(args,desc+(src==='jamendo'?'（Jamendo）':''))}
 $('#muUpFix').onclick=()=>{muWhere='fixed';$('#muFile').click()};
 $('#muUpLib').onclick=()=>{muWhere='lib';$('#muFile').click()};
 $('#muFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let ok=0;
@@ -938,6 +941,9 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVFetch" ${vc.auto_fetch!==false?'checked':''}>没用过的歌不够时自动下载</label>
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sVCc0" ${mf.cc0_only?'checked':''}>只下载 CC0（不用署名）</label></div>
       <div class="help">从 Openverse 免版权曲库下载（只要允许商用和改编的授权）。下载关键词每个题材不一样，在「题材」页里设。需要署名的歌会自动在文案末尾加署名。</div></div></div>
+    <div class="fi"><label>Jamendo</label><div><input class="f" id="sJamendo" value="${esc(mf.jamendo_client_id||'')}" placeholder="Client ID（留空 = 不用 Jamendo）" style="width:320px">
+      <div class="help">音乐库可以从 Jamendo 下载（歌多、质量好）。先到 <a class="link" href="https://devportal.jamendo.com/" target="_blank" rel="noopener">devportal.jamendo.com</a> 免费注册、建一个应用，把 Client ID 填在这里。
+      Jamendo 接口免费用于<b>非商业</b>用途（带货、广告等商业用途要联系 licensing@jamendo.com）。只下载 CC BY / CC BY-SA 的歌，发布时文案末尾自动署名并附上 Jamendo 链接，不要删掉。</div></div></div>
     <div class="fi"><label>文件夹</label><div>
       ${[['materials_dir','素材'],['output_dir','成片'],['music_dir','配乐'],['links_dir','链接']].map(([k,l])=>`<div class="row" style="margin-bottom:6px;align-items:center"><span class="sub" style="width:40px">${l}</span><input class="f" data-path="${k}" style="flex:1" value="${esc(rp[k]||'')}" placeholder="${esc(s.paths[k])}"></div>`).join('')}
       <div class="help">留空就用数据目录下的默认文件夹。已有素材可以直接填原来的文件夹。</div></div></div>
@@ -949,7 +955,7 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
       collect:{daily_target:+$('#sTarget').value,max_checks:+$('#sMax').value},
       edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
       variants:{per_account:+$('#sVPer').value||1,include_original:$('#sVOrig').checked,auto_fetch:$('#sVFetch').checked},
-      music_fetch:{cc0_only:$('#sVCc0').checked},
+      music_fetch:{cc0_only:$('#sVCc0').checked,jamendo_client_id:$('#sJamendo').value.trim()},
       pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
 
 // ---------------- 题材 ----------------

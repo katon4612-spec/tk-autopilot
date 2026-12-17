@@ -75,6 +75,8 @@ def main(argv=None):
     p.add_argument("--min-sec", type=float, help="最短几秒（默认 15）")
     p.add_argument("--max-sec", type=float, default=300, help="最长几秒（默认 300）")
     p.add_argument("--cc0-only", action="store_true", help="只要完全不用署名的 CC0")
+    p.add_argument("--source", choices=["openverse", "jamendo"], default="openverse",
+                   help="openverse（默认，不用注册）/ jamendo（要在设置里填自己的 client_id，只下 CC BY / BY-SA）")
 
     p = sub.add_parser("queue", help="成片加入发布队列")
     p.add_argument("files", nargs="+")
@@ -173,7 +175,10 @@ def main(argv=None):
     elif a.cmd == "music":
         from . import music
         with core.Lock("下载音乐"):
-            _print(music.fetch(a.keywords, a.n, a.min_sec, a.max_sec, cc0_only=a.cc0_only))
+            if a.source == "jamendo":
+                _print(music.fetch_jamendo(a.keywords, a.n, a.min_sec, a.max_sec))
+            else:
+                _print(music.fetch(a.keywords, a.n, a.min_sec, a.max_sec, cc0_only=a.cc0_only))
     elif a.cmd == "variants":
         from . import variants
         with core.Lock("配乐裂变"):

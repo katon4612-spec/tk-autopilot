@@ -172,7 +172,8 @@ def music_api(path, body, c):
         pr = core.load_preset(c)
         return {"fixed": [{"name": p.name, "size": p.stat().st_size} for p in songs("fixed")], "lib": lib,
                 "fixed_dir": str(d["fixed"]), "lib_dir": str(d["lib"]), "topic_title": pr.get("title", ""),
-                "keywords": pr.get("music_keywords") or (c.get("music_fetch") or {}).get("keywords", "")}
+                "keywords": pr.get("music_keywords") or (c.get("music_fetch") or {}).get("keywords", ""),
+                "jamendo": bool((c.get("music_fetch") or {}).get("jamendo_client_id"))}
     name = safe_name(body.get("name"))
     if path == "/api/music/fix":
         src = d["lib"] / name

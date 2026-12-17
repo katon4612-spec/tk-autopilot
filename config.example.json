@@ -48,7 +48,8 @@
     "keywords": "happy ukulele, cute, playful, upbeat",
     "min_seconds": 15,
     "extra": 5,
-    "cc0_only": false
+    "cc0_only": false,
+    "jamendo_client_id": ""
   },
   "pipeline": {
     "steps": ["collect", "download", "analyze", "make", "variants", "queue", "publish"],
