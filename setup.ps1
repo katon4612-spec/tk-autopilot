@@ -143,7 +143,10 @@ if (Has ffmpeg) {
 
 # ---------- 6. 检查、快捷方式、启动 ----------
 Step "6/6 环境检查"
+$oldEnc = [Console]::OutputEncoding
+[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PYTHONIOENCODING = "utf-8"   # 不然中文输出是乱码
 & $vpy -m autopilot doctor | Out-Host
+[Console]::OutputEncoding = $oldEnc
 if (-not $Test) {
     $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "TK Autopilot.lnk"
     $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
@@ -152,7 +155,7 @@ if (-not $Test) {
     $s.WorkingDirectory = $Dir
     $s.Description = "TK Autopilot 面板"
     $s.Save()
-    Ok "桌面已建快捷方式「TK Autopilot」"
+    Ok "桌面已建快捷方式「TK Autopilot」：$lnk（看不到就在桌面按 F5 刷新）"
     Start-Process (Join-Path $Dir ".venv\Scripts\pythonw.exe") -ArgumentList "-m", "autopilot", "panel" -WorkingDirectory $Dir
     Ok "面板正在打开：http://127.0.0.1:8767"
 }
