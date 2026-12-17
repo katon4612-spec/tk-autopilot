@@ -269,6 +269,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
   <div class="top"><h1 id="title">流水线</h1><span class="desc" id="desc"></span><span class="sp"></span>
     <button class="btn sm" id="quitBtn">退出面板</button></div>
   <div class="content">
+  <div id="upBanner" class="alert" style="display:none;margin-bottom:12px;background:#eef6ff;color:#1d4ed8;border-color:#bfdbfe"></div>
   <div id="alerts" style="display:none;margin-bottom:12px"></div>
 
 
@@ -824,10 +825,30 @@ $('#hDaily').onclick=()=>{const st=((OV&&OV.settings.pipeline)||{}).steps||[];if
 
 // ---------------- 设置 ----------------
 const STEPN={collect:'搜集',download:'下载',analyze:'分析',make:'剪辑',variants:'配乐裂变',queue:'进队列',publish:'发布'};
-function renderSettings(){if(!OV)return;const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
+// ---------------- 检查更新 ----------------
+let UP=null;
+async function checkUpdate(force){try{UP=force?await post('/api/update/check',{force:1},1):await get('/api/update/check')}catch(e){UP={error:'检查失败'}}renderUpdate()}
+function renderUpdate(){const u=UP||{},b=$('#upBanner'),box=$('#upBox');
+  const cur=u.local?`当前版本 <b>${esc(u.local)}</b>${u.how==='zip'?'（压缩包安装）':''}`:'当前版本：未知';
+  const list=(u.commits||[]).length?`<ul style="margin:6px 0 0 18px;padding:0">${u.commits.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:(u.remote_msg?`<div class="sub">最新：${esc(u.remote_msg)}</div>`:'');
+  if(box)box.innerHTML=u.error?`${cur}　<span class="sub" style="color:#d97706">${esc(u.error)}</span>　<button class="btn sm" data-up="check">重新检查</button>`
+    :u.update?`${cur}　<b style="color:#1d4ed8">有新版本 ${esc(u.remote||'')}</b>　<button class="btn sm pri" data-up="go">一键更新</button> <button class="btn sm" data-up="check">重新检查</button>${list}`
+    :`${cur}　<span class="sub" style="color:#16a34a">已是最新</span>　<button class="btn sm" data-up="check">检查更新</button>`;
+  if(u.update&&!sessionStorage.upHide){b.style.display='flex';b.style.gap='10px';b.style.alignItems='center';
+    b.innerHTML=`<span style="flex:1">🔔 TK Autopilot 有新版本${u.commits&&u.commits.length?`（${u.commits.length} 项更新：${esc(u.commits[0])}${u.commits.length>1?' 等':''}）`:''}</span><button class="btn sm pri" data-up="go">一键更新</button><button class="link" data-up="hide">以后再说</button>`}
+  else b.style.display='none'}
+document.addEventListener('click',async e=>{const a=e.target.closest('[data-up]');if(!a)return;const k=a.dataset.up;
+  if(k==='hide'){sessionStorage.upHide=1;renderUpdate();return}
+  if(k==='check'){a.disabled=true;await checkUpdate(true);toast(UP.update?'有新版本':UP.error?UP.error:'已是最新');return}
+  if(k==='go'){if(!confirm('现在更新？\n面板会先关闭，弹出一个黑色窗口自动下载安装，装完面板会自动重新打开（约 1～3 分钟）。\n账号、素材、成片、设置都不受影响。'))return;
+    const r=await post('/api/update/start',{},1);toast(r.msg);
+    document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;background:rgba(15,23,42,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:9999">正在更新…装完会自动打开新的面板窗口，这个页面可以关掉</div>')}});
+setTimeout(()=>checkUpdate(false),1500);
+function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.settings,c=s.collect||{},e=s.edit||{},p=s.pipeline||{},rp=s.raw_paths||{},vc=s.variants||{},mf=s.music_fetch||{};
   $('#setData').textContent='数据目录：'+s.data_dir;
   const steps=p.steps||[];
   $('#setForm').innerHTML=`
+    <div class="fi"><label>软件版本</label><div id="upBox"><span class="sub">检查中…</span></div></div>
     <div class="fi"><label>默认题材</label><div><select class="f" id="sPreset">${s.presets.map(x=>`<option ${x===s.raw_preset?'selected':''}>${esc(x)}</option>`).join('')}</select>
       <div class="help">没绑定题材的账号用默认题材；下面「文件夹」里的素材、链接位置也属于默认题材，其他题材的素材放在 ${esc(s.data_dir)}\\topics\\题材代号\\。正在查看：${esc(s.preset_title||s.topic)}。</div>
       <div class="help">${esc(s.preset_title)}。预设在 presets/ 文件夹：搜哪些博主/关键词、转载号黑名单、外观颜色、剪辑模板、文案。想改又不想被更新覆盖，就复制一份到 data/presets/ 再改。</div>

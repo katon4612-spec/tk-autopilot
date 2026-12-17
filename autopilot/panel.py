@@ -300,13 +300,19 @@ def api(path, body):
     if path == "/api/clearlog":
         RUN_LOG.write_text("", encoding="utf-8")
         return {"msg": "ok"}
+    if path == "/api/update/check":
+        from . import updater
+        return updater.check(force=bool(body.get("force")))
+    if path == "/api/update/start":
+        from . import updater
+        return updater.start_update()
     if path == "/api/quit":
         threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
         return {"msg": "面板已退出"}
     raise ValueError("未知接口")
 
 
-GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics")
+GET_API = ("/api/state", "/api/videos", "/api/schedule/get", "/api/stats", "/api/materials", "/api/overview", "/api/variants/info", "/api/topics", "/api/update/check")
 
 
 class H(BaseHTTPRequestHandler):

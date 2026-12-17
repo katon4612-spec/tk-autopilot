@@ -89,6 +89,12 @@ if (Test-Path (Join-Path $Dir ".git")) {
     $src = Get-ChildItem $ex -Directory | Select-Object -First 1
     New-Item -ItemType Directory -Force $Dir | Out-Null
     Copy-Item (Join-Path $src.FullName "*") $Dir -Recurse -Force -ErrorAction Stop      # data\ 不在压缩包里，不会被覆盖
+    try {   # 记下版本号，面板「检查更新」用
+        $refs = (Invoke-WebRequest "$Repo.git/info/refs?service=git-upload-pack" -UseBasicParsing -Headers @{ "User-Agent" = "TK-Autopilot-setup" }).Content
+        if ($refs -is [byte[]]) { $refs = [Text.Encoding]::ASCII.GetString($refs) }
+        $sha = if ($refs -match "([0-9a-f]{40}) refs/heads/main") { $Matches[1] } else { "" }
+        if ($sha) { [IO.File]::WriteAllText((Join-Path $Dir ".version"), $sha) }
+    } catch { Warn "没取到版本号（不影响使用）" }
     Ok "代码已下载（压缩包）"
 }
 Set-Location $Dir
