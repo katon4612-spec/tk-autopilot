@@ -14,3 +14,11 @@ cookies*.txt
 .env
 tools/
 .version
+# tk-farm 的私人数据（仓库里的 tkfarm/ 只放程序；实际装在 D:\tk-farm）
+tkfarm/profiles/
+tkfarm/core/
+tkfarm/profiles.csv
+tkfarm/proxies.txt
+tkfarm/accounts.json
+tkfarm/settings.json
+tkfarm/.ready

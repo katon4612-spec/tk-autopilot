@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tk-farm 环境面板</title>
+<style>
+:root{
+  --bg:#E8ECF1; --surface:#F8FAFC; --ink:#17202B; --muted:#5B6877; --line:#CDD5DE;
+  --brand:#2438A6; --brand-ink:#fff; --run:#12855A; --warn:#B26F0B; --bad:#B93A32; --idle:#9AA6B3;
+  --sans:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:26px}
+h1{font-size:34px;line-height:1.15;font-weight:700;letter-spacing:-.01em;margin:0}
+.sum{color:var(--muted);margin:6px 0 0}
+.sum b{color:var(--ink);font-weight:600}
+.head-actions{display:flex;gap:10px;align-items:center}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 14px;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
+.btn:hover{border-color:#9FAAB7;background:#fff}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.btn.primary:hover{background:#1B2C8A}
+.btn.stop{border-color:var(--ink);background:var(--ink);color:#fff}
+.btn.danger{color:var(--bad);border-color:#E2B9B5}
+.link{border:0;background:none;padding:4px 2px;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.link:hover{color:var(--ink);text-decoration-color:var(--ink)}
+
+.banner{display:flex;align-items:center;gap:14px;justify-content:space-between;background:#EEF9F3;border:1px solid #A9D8C3;color:#0F5C3E;border-radius:10px;padding:10px 16px;margin-bottom:14px;font-size:14px}
+.pick{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 10px;margin-top:6px}
+.pick label{display:flex;gap:8px;align-items:center;margin:4px 0;color:var(--ink);font-size:14px}
+.pick input{width:auto}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.tools input{flex:0 1 260px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 13px;cursor:pointer;color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+
+.list{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:6px minmax(150px,1.1fr) minmax(220px,1.6fr) minmax(150px,1fr) auto;gap:0 20px;align-items:center;padding:0 18px 0 0;border-top:1px solid var(--line);min-height:78px}
+.row:first-child{border-top:0}
+.rail{align-self:stretch;background:var(--idle)}
+.row[data-s=run] .rail{background:var(--run)}
+.row[data-s=busy] .rail{background:var(--warn);animation:pulse 1.2s ease-in-out infinite}
+.row[data-s=bad] .rail{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.row[data-s=busy] .rail{animation:none}}
+.id{padding:14px 0}
+.name{font:700 21px/1.2 var(--mono);letter-spacing:-.02em}
+.acc{display:flex;gap:6px;align-items:center;margin-top:4px;font-size:13px;min-width:0}
+.acc .h{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16ch}
+.acc .none{color:var(--muted)}
+.pill{flex:none;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px;border:1px solid var(--line);color:var(--muted);background:#fff}
+.pill.s-养号中{border-color:#E6C98F;color:var(--warn);background:#FFF8EA}
+.pill.s-可发布{border-color:#A9D8C3;color:var(--run);background:#EEF9F3}
+.pill.s-限流{border-color:#E8C3A0;color:#A0520B;background:#FFF3E8}
+.pill.s-封禁{border-color:#E2B9B5;color:var(--bad);background:#FDF0EF}
+.day{color:var(--muted);flex:none}
+.copyrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.copyrow .btn{padding:7px 12px}
+.code{font:600 20px/1 var(--mono);letter-spacing:.12em}
+.sub{color:var(--muted);font-size:13px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26ch}
+.net{font-size:13px;min-width:0}
+.net .host{font-family:var(--mono);color:var(--muted)}
+.net .exit{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.net .exit strong{font-family:var(--mono);font-weight:600}
+.stat{font-size:13px}
+.stat .big{font-size:15px;font-weight:600}
+.t-run{color:var(--run)} .t-bad{color:var(--bad)} .t-warn{color:var(--warn)} .t-muted{color:var(--muted)}
+.acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:12px 0}
+.acts .btn{padding:6px 12px}
+.acts .main{min-width:68px}
+
+.empty{padding:64px 28px;text-align:left}
+.empty h2{font-size:22px;margin:0 0 6px}
+.empty p{color:var(--muted);margin:0 0 18px;max-width:46ch}
+
+dialog{border:1px solid var(--line);border-radius:12px;padding:0;background:var(--surface);color:var(--ink);width:min(560px,calc(100vw - 32px));box-shadow:0 24px 60px -20px rgba(23,32,43,.45)}
+dialog::backdrop{background:rgba(23,32,43,.42)}
+dialog form{padding:24px 26px 22px}
+dialog h2{font-size:20px;margin:0 0 4px}
+dialog .hint{color:var(--muted);font-size:13px;margin:0 0 16px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
+dialog input,dialog select,dialog textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 11px}
+dialog textarea{font:13px/1.6 var(--mono);min-height:150px;resize:vertical}
+.two{display:grid;grid-template-columns:150px 1fr;gap:12px}
+.foot{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+.foot .right{display:flex;gap:10px;margin-left:auto}
+#logDlg{width:min(760px,calc(100vw - 32px))}
+.items{list-style:none;margin:0 0 14px;padding:0;font-size:14px}
+.items li{padding:5px 0 5px 22px;position:relative;border-bottom:1px solid var(--line)}
+.items li::before{content:"";position:absolute;left:2px;top:13px;width:9px;height:9px;border-radius:50%;background:var(--run)}
+.items li.no::before{background:var(--bad)}
+pre{background:#101822;color:#D7DEE7;border-radius:8px;padding:14px;font:12.5px/1.6 var(--mono);max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:80vw}
+#toast.on{opacity:1}
+#toast.err{background:var(--bad)}
+
+@media (max-width:900px){
+  .row{grid-template-columns:6px 1fr;gap:0 14px;padding-right:14px}
+  .rail{grid-row:1 / span 4}
+  .id{padding:12px 0 4px} .net,.stat{padding-bottom:6px}
+  .acts{justify-content:flex-start;padding:4px 0 12px}
+  h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>环境</h1>
+      <p class="sum" id="sum">正在读取…</p>
+    </div>
+    <div class="head-actions">
+      <button class="link" id="quitBtn">退出</button>
+      <button class="link" id="setBtn">设置</button>
+      <button class="btn" id="pingAll">测试全部代理</button>
+      <button class="btn" id="batchBtn">批量养号</button>
+      <button class="btn primary" id="addBtn">添加环境</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+  <div class="tools" id="tools" hidden>
+    <input id="q" type="search" placeholder="搜索名称、备注、IP" aria-label="搜索">
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<dialog id="addDlg">
+  <form method="dialog">
+    <h2>添加环境</h2>
+    <p class="hint">一行一个代理，每行会建成一个独立环境。行尾可以写国家，不写就用下面选的。支持 SOCKS5 / HTTP 代理，也支持 vless、vmess、trojan、ss、hysteria2、tuic 节点链接（每个环境单独起内核，直连不走前置）。</p>
+    <label for="addText">代理</label>
+    <textarea id="addText" placeholder="socks5://user:pass@host:port&#10;host:port:user:pass TW&#10;hysteria2://密码@服务器:端口?sni=…#名字 US&#10;vless://uuid@服务器:端口?security=reality&amp;… US" spellcheck="false"></textarea>
+    <label for="addCountry">默认国家</label>
+    <select id="addCountry"><option value="US">US 美国</option><option value="TW">TW 台湾</option></select>
+    <div class="foot"><div class="right">
+      <button class="btn" value="cancel">取消</button>
+      <button class="btn primary" id="addOk" value="ok">添加环境</button>
+    </div></div>
+  </form>
+</dialog>
+
+<dialog id="editDlg">
+  <form method="dialog">
+    <h2 id="editTitle">编辑</h2>
+    <p class="hint">换代理后指纹和登录状态都保留，下次打开时按新 IP 重新对齐时区和语言。</p>
+    <label for="editProxy">新代理</label>
+    <input id="editProxy" placeholder="留空表示不更换" spellcheck="false" autocomplete="off">
+    <div class="two">
+      <div><label for="editCountry">国家</label><input id="editCountry" maxlength="4"></div>
+      <div><label for="editNote">备注</label><input id="editNote" maxlength="80" placeholder="例如：美妆号，11/15 注册"></div>
+    </div>
+    <div class="foot">
+      <button class="btn danger" id="delBtn" type="button">删除环境</button>
+      <div class="right">
+        <button class="btn" value="cancel">取消</button>
+        <button class="btn primary" id="editOk" value="ok">保存</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="setDlg">
+  <form method="dialog">
+    <h2>设置</h2>
+    <p class="hint">这台电脑直接连不上代理时，在这里放一个前置节点。所有环境会先经过它，再连各自的代理，出口 IP 仍然是每个环境自己的代理。</p>
+    <label for="setFront">前置节点</label>
+    <textarea id="setFront" rows="4" style="min-height:96px" placeholder="粘贴 vless / vmess / trojan / ss / hysteria2 / tuic 节点链接&#10;也可以填本机端口，例如 socks5://127.0.0.1:10808&#10;留空表示自动（直连，不通再试系统代理）" spellcheck="false"></textarea>
+    <div id="coreBox" style="margin-top:12px;font-size:13px"></div>
+    <div class="foot"><div class="right">
+      <button class="btn" value="cancel">取消</button>
+      <button class="btn primary" value="ok">保存</button>
+    </div></div>
+  </form>
+</dialog>
+
+<dialog id="accDlg">
+  <form method="dialog">
+    <h2 id="accTitle">绑定账号</h2>
+    <p class="hint">这个环境专门登录这一个 TikTok 账号。资料只保存在本机 tk-farm 文件夹里。</p>
+    <div class="two">
+      <div><label for="accStatus">状态</label>
+        <select id="accStatus"><option>未注册</option><option>养号中</option><option>可发布</option><option>限流</option><option>封禁</option></select></div>
+      <div><label for="accHandle">TikTok 用户名</label><input id="accHandle" placeholder="@username" spellcheck="false" autocomplete="off"></div>
+    </div>
+    <label for="accLogin">登录账号（邮箱或手机号）</label>
+    <div class="copyrow"><input id="accLogin" spellcheck="false" autocomplete="off"><button class="btn" type="button" data-copy="login">复制</button></div>
+    <label for="accPass">TikTok 密码</label>
+    <div class="copyrow"><input id="accPass" type="password" autocomplete="new-password" placeholder="留空表示不修改"><button class="btn" type="button" data-copy="password">复制</button></div>
+    <label for="accMail">邮箱密码</label>
+    <div class="copyrow"><input id="accMail" type="password" autocomplete="new-password" placeholder="留空表示不修改，收验证码时用"><button class="btn" type="button" data-copy="mail_password">复制</button></div>
+    <label for="accTotp">2FA 密钥</label>
+    <div class="copyrow"><input id="accTotp" type="password" autocomplete="off" placeholder="留空表示不修改，填了会自动算验证码"><button class="btn" type="button" data-copy="totp_code" id="totpBtn">复制验证码</button></div>
+    <div id="totpShow" class="t-muted" style="font-size:13px;margin-top:6px"></div>
+    <div class="two">
+      <div><label for="accCreated">注册日期</label><input id="accCreated" type="date"></div>
+      <div><label for="accRemark">账号备注</label><input id="accRemark" maxlength="120" placeholder="例如：赛道、对标号、绑定的店铺"></div>
+    </div>
+    <label for="accKw">养号关键词（逗号分隔，养号时会偶尔搜这些词看相关视频）</label>
+    <input id="accKw" maxlength="200" placeholder="例如：skincare, makeup tutorial, korean beauty" spellcheck="false">
+    <div class="foot">
+      <button class="btn danger" id="accClear" type="button">清空账号资料</button>
+      <div class="right">
+        <button class="btn" value="cancel">取消</button>
+        <button class="btn primary" value="ok">保存</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="batchDlg">
+  <form method="dialog">
+    <h2>批量养号</h2>
+    <p class="hint">按顺序自动打开窗口刷视频，每个号养完自动关窗口再开下一个。互动强度按注册天数自动调整：前 3 天只看不点赞。</p>
+    <div class="two">
+      <div><label for="bMin">每个号养多少分钟</label><input id="bMin" type="number" min="3" max="120" value="20"></div>
+      <div><label for="bCon">同时开几个窗口</label><select id="bCon"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+    </div>
+    <label>要养的环境</label>
+    <div class="pick" id="bPick"></div>
+    <div class="foot"><div class="right">
+      <button class="btn" value="cancel">取消</button>
+      <button class="btn primary" value="ok">开始养号</button>
+    </div></div>
+  </form>
+</dialog>
+
+<dialog id="logDlg">
+  <form method="dialog">
+    <h2 id="logTitle">记录</h2>
+    <p class="hint" id="logHint"></p>
+    <ul class="items" id="logItems"></ul>
+    <pre id="logPre"></pre>
+    <div class="foot"><div class="right"><button class="btn" value="cancel">关闭</button></div></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let batch = {};
+let profiles = [], filter = "全部", editing = null, loaded = false, settings = {}, coreSt = {};
+function renderCore() {
+  const c = coreSt, box = $("coreBox"); if (!box) return;
+  const typed = /^(vless|hysteria2|hy2):\/\//i.test($("setFront").value.trim());
+  let html = "";
+  if (c.downloading) html = `<span class="t-warn">正在下载内核 ${c.progress}%</span>`;
+  else if (!c.installed && (typed || c.wanted)) html = `节点链接需要 sing-box 内核，约 15 MB，来自 ${esc(c.source)}。<br><button class="btn" type="button" id="coreDl" style="margin-top:8px">下载内核</button>`;
+  else if (c.wanted && c.running) html = `<span class="t-run">内置节点运行中</span> <span class="t-muted">${esc(c.name)}，本机端口 ${c.port}，内核 ${esc(c.version)}</span>`;
+  else if (c.wanted && c.installed && !c.error) html = `<span class="t-muted">内置节点没有在运行，点保存重新启动</span>`;
+  if (c.error) html += `<div class="t-bad" style="margin-top:6px;overflow-wrap:anywhere">${esc(c.error)}</div>`;
+  if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+}
+
+async function api(act, body) {
+  const r = await fetch("/api/" + act, {method:"POST", headers:{"Content-Type":"application/json","X-TK":"1"}, body: JSON.stringify(body || {})});
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "操作失败");
+  return d;
+}
+function toast(msg, err) {
+  const t = $("toast"); t.textContent = msg; t.className = "on" + (err ? " err" : "");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "", err ? 4200 : 2200);
+}
+async function run(act, body, okMsg) {
+  try { const d = await api(act, body); if (okMsg) toast(okMsg); await refresh(); return d; }
+  catch (e) { toast(e.message, true); }
+}
+
+function statusOf(p) {
+  const w = p.warm || {}, lv = w.live;
+  if (p.running === "warmup" && p.stage === "captcha") return ["bad", "t-bad", "需要人工验证", "在窗口里完成验证后会自动继续"];
+  if (p.running === "warmup" && p.stage === "need_human") return ["bad", "t-bad", "需要你处理", (w.last && w.last.result) || "看窗口"];
+  if (p.running === "warmup" && lv) return ["run", "t-run", "自动养号中",
+    `${Math.floor((lv.elapsed_s||0)/60)}/${lv.plan_min} 分钟 · 看 ${lv.videos} 条 · 赞 ${lv.likes}`];
+  if (p.running && p.stage === "connecting") return ["busy", "t-warn", "正在连接代理", "通了才会打开窗口"];
+  if (p.running && p.stage === "launching") return ["busy", "t-warn", "代理已连通", "正在启动窗口"];
+  if (p.running === "open") return ["run", "t-run", "窗口已打开", "代理正常"];
+  if (p.running === "check") return ["busy", "t-warn", "检测中", "窗口开着，看完关掉即可"];
+  if (p.pinging) return ["busy", "t-warn", "测试代理中", ""];
+  if (p.failed) return ["bad", "t-bad", "启动失败", "点“记录”看原因"];
+  if (p.proxy_bad) return ["bad", "t-bad", "代理格式不对", "点编辑重新填写"];
+  if (p.ip && p.ip.ok === false) return ["bad", "t-bad", "代理连不上", "没有打开窗口，点“记录”看原因"];
+  if (w.today_min) return ["idle", "", "今天养了 " + w.today_min + " 分钟", w.last && w.last.result ? "上次：" + w.last.result + "，看 " + w.last.videos + " 条" : ""];
+  if (p.check) return p.check.ok
+    ? ["idle", "", "检测通过", p.check.time]
+    : ["bad", "t-bad", "检测未通过", p.check.time];
+  return ["idle", "t-muted", p.fingerprint ? "未检测" : "还没打开过", ""];
+}
+function shortErr(e) {
+  e = String(e || "连接失败");
+  if (/拒绝了账号密码/.test(e)) return "账号或密码不对";
+  if (/超时|不通|连不上/.test(e)) return "本机到代理服务器不通";
+  if (/拒绝了请求|closed|reset|不再可用/i.test(e)) return "代理服务器断开了连接";
+  if (/前置节点/.test(e)) return "前置节点没有运行";
+  return e.length > 40 ? e.slice(0, 40) + "…" : e;
+}
+function exitLine(p) {
+  const ip = p.ip;
+  if (p.running && p.stage === "connecting") return '<span class="t-warn">正在连接…</span>';
+  if (!ip || ip.stale || ip.ok == null) return '<span class="t-muted">出口 IP 未测试</span>';
+  if (!ip.ok) return '<span class="t-bad one" title="' + esc(ip.error || "") + '">' + esc(shortErr(ip.error)) + "</span>";
+  const mism = ip.country && p.country && p.country !== "XX" && ip.country.toUpperCase() !== p.country.toUpperCase();
+  return "<strong>" + esc(ip.ip) + "</strong> " + esc([ip.city, ip.country].filter(Boolean).join(", ")) +
+    ' <span class="t-muted">' + esc(ip.ms) + "ms</span>" +
+    (mism ? ' <span class="t-bad">国家和登记的 ' + esc(p.country) + " 不一致</span>" : "");
+}
+
+function accLine(p) {
+  const a = p.account;
+  if (!a || (!a.handle && !a.login)) return `<div class="acc"><button class="link" data-act="acc" data-n="${esc(p.name)}" style="padding:0">绑定账号</button></div>`;
+  let day = "";
+  if (a.created) { const d = Math.floor((Date.now() - new Date(a.created + "T00:00:00")) / 864e5) + 1; if (d > 0) day = `<span class="day">第 ${d} 天</span>`; }
+  const who = a.handle ? "@" + a.handle : a.login;
+  return `<div class="acc"><span class="h" title="${esc(who)}">${esc(who)}</span><span class="pill s-${esc(a.status)}">${esc(a.status || "养号中")}</span>${day}</div>`;
+}
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const countries = [...new Set(profiles.map(p => p.country))].sort();
+  if (filter !== "全部" && !countries.includes(filter)) filter = "全部";
+  $("chips").innerHTML = ["全部", ...countries].map(c =>
+    `<button class="chip" aria-pressed="${c === filter}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  const runningN = profiles.filter(p => p.running).length;
+  $("sum").innerHTML = !loaded ? "正在读取…" : profiles.length
+    ? `共 <b>${profiles.length}</b> 个环境，<b>${runningN}</b> 个窗口开着`
+    : "一个环境是一套固定指纹、独立登录状态和一条代理";
+  $("tools").hidden = profiles.length < 2;
+  $("pingAll").hidden = !profiles.length;
+
+  if (loaded && !profiles.length) {
+    $("list").innerHTML = `<div class="empty"><h2>还没有环境</h2>
+      <p>粘贴你的代理（SOCKS5 / HTTP，或 vless、hy2 等节点链接），一行一个。每条代理会建成一个独立环境，以后可以随时更换。</p>
+      <button class="btn primary" data-act="add">添加环境</button></div>`;
+    return;
+  }
+  const shown = profiles.filter(p => (filter === "全部" || p.country === filter) &&
+    (!q || [p.name, p.note, p.host, p.ip && p.ip.ip, p.ip && p.ip.city, p.account && p.account.handle, p.account && p.account.login, p.account && p.account.status, p.account && p.account.remark].join(" ").toLowerCase().includes(q)));
+  $("list").innerHTML = shown.map(p => {
+    const [s, cls, big, small] = statusOf(p);
+    const busy = !!p.running || p.pinging;
+    const main = p.running
+      ? `<button class="btn stop main" data-act="stop" data-n="${esc(p.name)}">关闭</button>`
+      : `<button class="btn primary main" data-act="open" data-n="${esc(p.name)}" ${p.proxy_bad ? "disabled" : ""}>打开</button>`;
+    return `<div class="row" data-s="${s}">
+      <div class="rail"></div>
+      <div class="id"><div class="name">${esc(p.name)}</div>${accLine(p)}${p.note ? `<div class="sub">${esc(p.note)}</div>` : ""}</div>
+      <div class="net"><div class="host">${esc(p.host)}</div><div class="exit">${exitLine(p)}</div></div>
+      <div class="stat"><div class="big ${cls}">${esc(big)}</div><div class="t-muted">${esc(small)}</div></div>
+      <div class="acts">${main}
+        <button class="btn" data-act="warm" data-n="${esc(p.name)}" ${busy || p.proxy_bad ? "disabled" : ""}>养号</button>
+        <button class="btn" data-act="ping" data-n="${esc(p.name)}" ${p.pinging || p.proxy_bad ? "disabled" : ""}>测代理</button>
+        <button class="link" data-act="acc" data-n="${esc(p.name)}">账号</button>
+        <button class="link" data-act="edit" data-n="${esc(p.name)}">编辑</button>
+        <button class="link" data-act="check" data-n="${esc(p.name)}" ${busy || p.proxy_bad ? "disabled" : ""}>检测</button>
+        <button class="link" data-act="log" data-n="${esc(p.name)}">记录</button>
+      </div></div>`;
+  }).join("") || `<div class="empty"><h2>没有符合的环境</h2><p>换个关键词，或者点“全部”。</p></div>`;
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/state"); const d = await r.json(); profiles = d.profiles; batch = d.batch || {}; renderBanner(); settings = d.settings || {}; coreSt = d.core || {}; loaded = true; render(); renderCore();
+  } catch (e) { $("sum").textContent = "面板已退出，双击桌面的 TK Farm 图标重新打开"; }
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act],[data-c]"); if (!b) return;
+  if (b.dataset.c) { filter = b.dataset.c; return render(); }
+  const n = b.dataset.n, p = profiles.find(x => x.name === n);
+  switch (b.dataset.act) {
+    case "add": return openAdd();
+    case "open": return run("open", {name:n}, n + " 正在打开");
+    case "check": return run("check", {name:n}, n + " 开始检测，窗口会自动打开");
+    case "stop": return run("stop", {name:n}, n + " 已关闭");
+    case "ping": return run("ping", {name:n});
+    case "edit":
+      editing = n; $("editTitle").textContent = "编辑 " + n; $("editProxy").value = "";
+      $("editCountry").value = p.country; $("editNote").value = p.note; $("delBtn").dataset.armed = "";
+      $("delBtn").textContent = "删除环境"; return $("editDlg").showModal();
+    case "log": return showLog(p);
+    case "acc": return openAcc(p);
+    case "warm": return run("warmup", {name:n}, n + " 开始养号，15 到 25 分钟后自动关窗口");
+  }
+});
+function openAdd() { $("addText").value = ""; $("addDlg").showModal(); $("addText").focus(); }
+$("addBtn").onclick = openAdd;
+$("addDlg").addEventListener("close", async () => {
+  if ($("addDlg").returnValue !== "ok" || !$("addText").value.trim()) return;
+  const d = await run("add", {text: $("addText").value, country: $("addCountry").value});
+  if (!d) return;
+  toast(`添加了 ${d.added.length} 个环境` + (d.skipped.length ? `，跳过 ${d.skipped.length} 行：${d.skipped[0]}` : ""), !d.added.length);
+});
+$("editDlg").addEventListener("close", () => {
+  if ($("editDlg").returnValue !== "ok") return;
+  const changed = $("editProxy").value.trim();
+  run("update", {name: editing, proxy: changed, country: $("editCountry").value, note: $("editNote").value},
+      changed ? "已保存，建议点一下“测代理”" : "已保存");
+});
+$("delBtn").onclick = async () => {
+  const b = $("delBtn");
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "再点一次确认删除"; return; }
+  $("editDlg").close("cancel");
+  run("remove", {name: editing}, editing + " 已删除，浏览器数据仍保留在 profiles 文件夹");
+};
+$("pingAll").onclick = async () => {
+  for (const p of profiles) if (!p.proxy_bad) { try { await api("ping", {name: p.name}); } catch (e) {} }
+  toast("正在测试全部代理"); refresh();
+};
+async function showLog(p) {
+  $("logTitle").textContent = p.name + " 的记录";
+  const c = p.check;
+  const ipn = p.ip && p.ip.ok === false ? "代理不通：" + p.ip.error + "。" : "";
+  $("logHint").textContent = ipn + (c ? "上次检测 " + c.time + (c.ok ? "，全部通过" : "，有未通过的项") : "还没有检测过");
+  $("logItems").innerHTML = c ? c.items.map(i => `<li class="${i.ok ? "" : "no"}">${esc(i.text)}</li>`).join("") : "";
+  $("logPre").textContent = "读取中…"; $("logDlg").showModal();
+  try { const r = await fetch("/api/log?name=" + encodeURIComponent(p.name)); $("logPre").textContent = (await r.json()).log || "还没有运行记录"; }
+  catch (e) { $("logPre").textContent = "读取失败"; }
+}
+$("quitBtn").onclick = async () => {
+  const b = $("quitBtn");
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "再点一次退出面板"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "退出"; }, 3000); return; }
+  try { await api("quit"); } catch (e) {}
+  toast("面板已退出。用了内置节点的窗口会断网，其它窗口不受影响");
+};
+$("setBtn").onclick = () => { $("setFront").value = settings.front_proxy || ""; renderCore(); $("setDlg").showModal(); };
+$("setFront").addEventListener("input", renderCore);
+$("coreBox").addEventListener("click", async e => {
+  if (e.target.id !== "coreDl") return;
+  try { await api("settings", {front_proxy: $("setFront").value.trim()}); await api("core_download"); refresh(); }
+  catch (err) { toast(err.message, true); }
+});
+$("setDlg").addEventListener("close", () => {
+  if ($("setDlg").returnValue !== "ok") return;
+  run("settings", {front_proxy: $("setFront").value.trim()}, "已保存，点“测代理”试一下");
+});
+let accFor = null, totpTimer = null;
+function openAcc(p) {
+  accFor = p.name; const a = p.account || {};
+  $("accTitle").textContent = p.name + " 绑定的账号";
+  $("accStatus").value = a.status || "未注册"; $("accHandle").value = a.handle ? "@" + a.handle : "";
+  $("accLogin").value = a.login || ""; $("accCreated").value = a.created || ""; $("accRemark").value = a.remark || ""; $("accKw").value = a.keywords || "";
+  for (const [id, k] of [["accPass","password"],["accMail","mail_password"],["accTotp","totp"]])
+    { $(id).value = ""; $(id).placeholder = a["has_" + k] ? "已保存（留空表示不修改）" : ($(id).dataset.ph || ($(id).dataset.ph = $(id).placeholder)); }
+  document.querySelectorAll("#accDlg [data-copy]").forEach(b => b.disabled = b.dataset.copy === "login" ? !a.login : b.dataset.copy === "totp_code" ? !a.has_totp : !a["has_" + b.dataset.copy]);
+  $("accClear").dataset.armed = ""; $("accClear").textContent = "清空账号资料";
+  showTotp(a.has_totp);
+  $("accDlg").showModal();
+}
+async function showTotp(on) {
+  clearInterval(totpTimer); $("totpShow").textContent = "";
+  if (!on) return;
+  const tick = async () => {
+    try { const d = await api("secret", {name: accFor, field: "totp_code"}); $("totpShow").innerHTML = `当前验证码 <span class="code">${esc(d.value)}</span>，${d.left} 秒后刷新`; }
+    catch (e) { $("totpShow").textContent = e.message; clearInterval(totpTimer); }
+  };
+  tick(); totpTimer = setInterval(tick, 5000);
+}
+$("accDlg").addEventListener("click", async e => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  try {
+    const d = await api("secret", {name: accFor, field: b.dataset.copy});
+    await navigator.clipboard.writeText(d.value);
+    toast({login:"登录账号",password:"密码",mail_password:"邮箱密码",totp_code:"验证码"}[b.dataset.copy] + "已复制");
+  } catch (err) { toast("复制失败：" + err.message, true); }
+});
+$("accClear").onclick = () => {
+  const b = $("accClear");
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "再点一次确认清空"; return; }
+  $("accDlg").close("cancel");
+  run("account", {name: accFor, handle:"", login:"", status:"未注册", created:"", remark:"",
+      password:"", mail_password:"", totp:"", clear_password:1, clear_mail_password:1, clear_totp:1}, "账号资料已清空");
+};
+$("accDlg").addEventListener("close", () => {
+  clearInterval(totpTimer);
+  if ($("accDlg").returnValue !== "ok") return;
+  run("account", {name: accFor, status: $("accStatus").value, handle: $("accHandle").value, login: $("accLogin").value,
+      password: $("accPass").value, mail_password: $("accMail").value, totp: $("accTotp").value,
+      created: $("accCreated").value, remark: $("accRemark").value, keywords: $("accKw").value}, "账号已保存，下次打开窗口时标签会带上用户名");
+});
+function renderBanner() {
+  const b = $("banner");
+  if (!batch.on) { b.hidden = true; return; }
+  b.hidden = false;
+  const html = `<span>批量养号进行中：正在养 <b>${esc((batch.active||[]).join("、") || "准备中")}</b>，还有 ${batch.queue.length} 个排队</span><button class="btn" id="bStop">停止批量</button>`;
+  if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
+}
+$("banner").addEventListener("click", e => { if (e.target.id === "bStop") run("batch_stop", {}, "已停止批量养号，正在养的窗口已关闭"); });
+$("batchBtn").onclick = () => {
+  $("bPick").innerHTML = profiles.map(p => {
+    const st = p.account && p.account.status, off = st === "封禁" || st === "未注册" || !!p.running || p.proxy_bad;
+    const why = p.running ? "（窗口开着）" : st === "封禁" ? "（封禁）" : st === "未注册" ? "（未绑定账号）" : p.proxy_bad ? "（代理格式不对）" : "";
+    return `<label><input type="checkbox" value="${esc(p.name)}" ${off ? "" : "checked"} ${p.running ? "disabled" : ""}> ${esc(p.name)} ${p.account && p.account.handle ? "@" + esc(p.account.handle) : ""} <span class="t-muted">${why}</span></label>`;
+  }).join("");
+  $("batchDlg").showModal();
+};
+$("batchDlg").addEventListener("close", () => {
+  if ($("batchDlg").returnValue !== "ok") return;
+  const names = [...$("bPick").querySelectorAll("input:checked")].map(x => x.value);
+  if (!names.length) return toast("没有勾选环境", true);
+  run("batch", {names, minutes: +$("bMin").value || 20, concurrency: +$("bCon").value || 2}, `开始批量养号，共 ${names.length} 个`);
+});
+$("q").addEventListener("input", render);
+refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 2500);
+</script>
+</body>
+</html>

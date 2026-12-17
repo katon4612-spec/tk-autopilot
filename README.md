@@ -80,7 +80,7 @@
 
 ## 账号环境
 - **内置浏览器（local）**：每个账号一个独立 Chromium 资料夹，可配 socks5/http 代理。不需要其他软件。
-- **tk-farm**：已有 tk-farm 的，在「设置」里填它的文件夹，账号选 tk-farm 环境（发布会自动用 tk-farm 自己的 Python）。
+- **tk-farm**（指纹环境管理器）：一键安装时自动装到软件旁边（如 `D:\tk-farm`），桌面会多一个「TK Farm」。在 TK Farm 里加环境、登录 TikTok，TK Autopilot 新建账号时选 tk-farm 环境即可（自动识别，发布会用 tk-farm 自己的 Python）。仓库里的 `tkfarm/` 只有程序，环境和 Cookie 都留在本机。
 - **Hubstudio**：需要它付费套餐的本地 API。
 
 ## 使用须知

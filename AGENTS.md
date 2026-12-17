@@ -72,5 +72,6 @@ autopilot/
   panel.py      网页面板后端（web/panel.html 是前端）
   cli.py        命令行
 presets/        题材预设（新题材：new-topic 或面板「题材」页）
+tkfarm/         tk-farm 程序（安装时复制到软件旁边的 tk-farm 文件夹；它的 profiles/ profiles.csv accounts.json 是用户私人数据）
 ```
 改代码后跑 `python -m autopilot doctor` 和 `python -m unittest discover tests`。

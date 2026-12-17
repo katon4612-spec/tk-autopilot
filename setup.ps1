@@ -53,7 +53,7 @@ function Find-Python {
 Write-Host "TK Autopilot 一键安装 → $Dir" -ForegroundColor Magenta
 
 # ---------- 1. Python ----------
-Step "1/6 检查 Python"
+Step "1/7 检查 Python"
 $py = Find-Python
 if (-not $py) {
     if (-not (Winget-Install "Python.Python.3.12")) {
@@ -69,12 +69,12 @@ if (-not $py) {
 Ok ("Python：" + ($py -join " "))
 
 # ---------- 2. Git ----------
-Step "2/6 检查 Git"
+Step "2/7 检查 Git"
 if (-not (Has git)) { Winget-Install "Git.Git" | Out-Null; foreach ($d in @("$env:ProgramFiles\Git\cmd")) { if (Test-Path "$d\git.exe") { $env:Path += ";$d" } } }
 if (Has git) { Ok "Git 已就绪" } else { Warn "没有 Git，改用压缩包下载代码（以后更新要重新运行这条命令）" }
 
 # ---------- 3. 代码 ----------
-Step "3/6 下载代码到 $Dir"
+Step "3/7 下载代码到 $Dir"
 if (Test-Path (Join-Path $Dir ".git")) {
     if (Has git) { cmd /c "git -C `"$Dir`" pull --ff-only -q 2>&1" | Out-Host; Ok "已更新到最新" }
 } elseif ((Has git) -and -not (Test-Path $Dir)) {
@@ -100,7 +100,7 @@ if (Test-Path (Join-Path $Dir ".git")) {
 Set-Location $Dir
 
 # ---------- 4. Python 环境和依赖 ----------
-Step "4/6 安装 Python 依赖和浏览器内核"
+Step "4/7 安装 Python 依赖和浏览器内核"
 $vpy = Join-Path $Dir ".venv\Scripts\python.exe"
 if (-not (Test-Path $vpy)) {
     $exe = $py[0]; $rest = @($py | Select-Object -Skip 1)
@@ -121,7 +121,7 @@ if ($LASTEXITCODE -ne 0) { throw "浏览器内核下载失败，检查网络后�
 Ok "浏览器内核已就绪"
 
 # ---------- 5. ffmpeg ----------
-Step "5/6 检查 ffmpeg"
+Step "5/7 检查 ffmpeg"
 if (-not (Has ffmpeg)) { Winget-Install "Gyan.FFmpeg" | Out-Null }
 if (Has ffmpeg) {
     Ok "ffmpeg 已就绪"
@@ -147,8 +147,47 @@ if (Has ffmpeg) {
     Ok "ffmpeg 放在 $bin"
 }
 
-# ---------- 6. 检查、快捷方式、启动 ----------
-Step "6/6 环境检查"
+# ---------- 6. tk-farm（指纹环境管理器） ----------
+Step "6/7 安装 tk-farm"
+# 装在软件旁边（如 D:\tk-farm）；已经装过（旁边或「文档」里）就只更新程序文件，环境、Cookie、代理都不动
+$Farm = if ($env:TK_FARM_DIR) { $env:TK_FARM_DIR } else { Join-Path (Split-Path $Dir -Parent) "tk-farm" }
+$docFarm = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "tk-farm"
+if (-not $env:TK_FARM_DIR -and -not (Test-Path (Join-Path $Farm "tkfarm.py")) -and (Test-Path (Join-Path $docFarm "tkfarm.py"))) { $Farm = $docFarm }
+try {
+    New-Item -ItemType Directory -Force $Farm | Out-Null
+    Copy-Item (Join-Path $Dir "tkfarm\*") $Farm -Force -ErrorAction Stop       # 仓库里只有程序文件
+    $fpy = Join-Path $Farm ".venv\Scripts\python.exe"
+    if (-not (Test-Path $fpy)) {
+        $exe = $py[0]; $rest = @($py | Select-Object -Skip 1)
+        & $exe @rest -m venv (Join-Path $Farm ".venv")
+        if (-not (Test-Path $fpy)) { throw "tk-farm 虚拟环境创建失败" }
+    }
+    & $fpy -m pip install --upgrade pip -q 2>$null | Out-Null
+    & $fpy -m pip install "camoufox[geoip]" python-socks playwright -q
+    if ($LASTEXITCODE -ne 0) {
+        Warn "官方源失败，改用清华镜像重试"
+        & $fpy -m pip install "camoufox[geoip]" python-socks playwright -q -i https://pypi.tuna.tsinghua.edu.cn/simple
+        if ($LASTEXITCODE -ne 0) { throw "tk-farm 依赖安装失败" }
+    }
+    if (-not (Test-Path (Join-Path $Farm ".ready"))) {
+        Write-Host "  下载 Camoufox 浏览器内核（第一次，几分钟）"
+        & $fpy -m camoufox fetch
+        if ($LASTEXITCODE -ne 0) { & $fpy -m camoufox fetch }
+        if ($LASTEXITCODE -ne 0) { throw "Camoufox 内核下载失败" }
+        [IO.File]::WriteAllText((Join-Path $Farm ".ready"), "ok")
+    }
+    if (-not $Test) {
+        $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "TK Farm.lnk"))
+        $s.TargetPath = Join-Path $Farm "start.bat"; $s.WorkingDirectory = $Farm
+        $s.IconLocation = Join-Path $Farm "tkfarm.ico"; $s.WindowStyle = 7; $s.Description = "TK Farm"; $s.Save()
+    }
+    Ok "tk-farm 已就绪：$Farm（桌面「TK Farm」，面板 http://127.0.0.1:8765）"
+} catch {
+    Warn "tk-farm 没装好：$($_.Exception.Message)。不影响 TK Autopilot，检查网络后重新运行这条命令即可"
+}
+
+# ---------- 7. 检查、快捷方式、启动 ----------
+Step "7/7 环境检查"
 $oldEnc = [Console]::OutputEncoding
 [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PYTHONIOENCODING = "utf-8"   # 不然中文输出是乱码
 & $vpy -m autopilot doctor | Out-Host
