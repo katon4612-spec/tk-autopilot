@@ -826,7 +826,7 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
   const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
   $('#aCancel').onclick=closeDrawer;
   $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aPxSel').value==='__manual'?$('#aProxy').value.trim():'',proxy_id:/^__manual$|^$/.test($('#aPxSel').value)?'':$('#aPxSel').value,profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
-    if(!n.name)return toast('请填账号名',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
+    if(!n.name)return toast('请填账号名',1);if(n.backend==='tkfarm'&&!n.profile)return toast(S.envs.length?'请选一个 tk-farm 环境':'tk-farm 里还没有环境：先打开桌面「TK Farm」添加环境，再回来选',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
 
