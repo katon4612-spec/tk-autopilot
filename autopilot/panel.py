@@ -386,6 +386,26 @@ def api(path, body):
                 core.write_json(publisher.QUEUE_FILE, q)
                 return {"msg": "已保存"}
         raise ValueError("没找到这一条")
+    if path == "/api/videos/delete":
+        names = [pathlib.Path(n).name for n in body.get("files") or []]
+        have = {p.name: p for p in out_videos(c)}
+        files = [have[n] for n in names if n in have]
+        if not files:
+            raise ValueError("没选视频，或者视频已经不在成片文件夹里了")
+        q = publisher.load_queue()
+        drop = {f.name for f in files}
+        keep = [it for it in q if not (it["file"] in drop and it.get("status") != "published")]
+        core.to_recycle_bin(files)
+        for f in files:          # 分镜图、方案一起清掉
+            for extra in (editor.PLANS / f"{f.stem}.jpg", editor.PLANS / f"{f.stem}.json"):
+                try:
+                    extra.unlink()
+                except OSError:
+                    pass
+        if len(keep) != len(q):
+            core.write_json(publisher.QUEUE_FILE, keep)
+        return {"msg": f"已删除 {len(files)} 条（在回收站里，误删可以恢复）" +
+                       (f"，并移出发布队列 {len(q) - len(keep)} 条" if len(keep) != len(q) else "")}
     if path == "/api/queue/delete":
         core.write_json(publisher.QUEUE_FILE, [it for it in publisher.load_queue() if it["id"] != body["id"]])
         return {"msg": "已移出队列（视频文件没删）"}

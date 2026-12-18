@@ -325,3 +325,27 @@ def alert(source, msg, level="err", toast=True):
 def run(cmd, **kw):
     """跑外部命令（不弹黑窗口）"""
     return subprocess.run(cmd, capture_output=True, creationflags=NOWIN, **kw)
+
+
+def to_recycle_bin(paths):
+    """把文件放进回收站（可以从回收站恢复）；不是 Windows 就直接删"""
+    paths = [str(pathlib.Path(x).resolve()) for x in paths if pathlib.Path(x).exists()]
+    if not paths:
+        return
+    if os.name != "nt":
+        for x in paths:
+            os.remove(x)
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                    ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_uint16), ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+    # FO_DELETE=3；FOF_ALLOWUNDO(0x40)|FOF_NOCONFIRMATION(0x10)|FOF_SILENT(0x4)|FOF_NOERRORUI(0x400)
+    op = SHFILEOPSTRUCTW(None, 3, "\0".join(paths) + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
+    r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if r != 0 or op.fAnyOperationsAborted:
+        raise RuntimeError(f"放进回收站失败（代码 {r}），文件可能正被占用（比如正在预览或上传），关掉再试")
+

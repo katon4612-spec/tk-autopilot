@@ -379,6 +379,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <span>加到账号</span><select class="f" id="addAcc"></select>
         <button class="btn pri" id="addBtn" disabled>加入队列</button>
         <button class="btn" id="selNone">取消选择</button>
+        <button class="btn line" id="vDelBtn" disabled style="color:var(--bad)" title="删除选中的成片（放进回收站，可以恢复）">🗑 删除</button>
         <button class="btn line" id="varBtn" disabled title="选中一条成片，换上不同背景音乐生成多个版本">♫ 配乐裂变</button>
         <button class="btn" id="vUpBtn" title="上传自己剪好的成片（mp4 / mov），也可以直接把视频拖到这个页面">⬆ 上传成片</button><input type="file" id="vUpFile" accept=".mp4,.mov,video/mp4,video/quicktime" multiple hidden>
         <span class="sp"></span>
@@ -613,11 +614,14 @@ function renderVideos(){
     <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.(mp4|mov)$/i,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
   {const q=V.filter(v=>v.queued).length,hidden=V.length-list.length;
   $('#vFoot').textContent=`成片文件夹共 ${V.length} 条（${q} 条已在发布队列）`+(hidden?` · 这里显示 ${list.length} 条，隐藏了 ${hidden} 条${hide&&q?'（已在队列的）':''}`:'')+(vSel.size?` · 已选 ${vSel.size} 条`:'');}
-  $('#varBtn').disabled=vSel.size!==1||busy();$('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
+  $('#varBtn').disabled=vSel.size!==1||busy();$('#addBtn').disabled=!vSel.size;$('#vDelBtn').disabled=!vSel.size;$('#vDelBtn').textContent=vSel.size?`🗑 删除（${vSel.size}）`:'🗑 删除';$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
 }
 $('#hideQueued').onchange=renderVideos;$('#vSearch').oninput=renderVideos;
 $('#vGrid').onclick=e=>{const v=e.target.closest('.v');if(!v)return;if(e.target.dataset.sheet!==undefined){$('#viewer').innerHTML=`<img src="/sheet?f=${encodeURIComponent(v.dataset.f)}" style="max-width:96vw">`;$('#viewer').classList.add('on');return}if(e.target.dataset.play!==undefined)return view('v',v.dataset.f);const f=v.dataset.f;vSel.has(f)?vSel.delete(f):vSel.add(f);renderVideos()};
 $('#selNone').onclick=()=>{vSel.clear();renderVideos()};
+$('#vDelBtn').onclick=async()=>{const fs=[...vSel];if(!fs.length)return;const inQ=V.filter(v=>vSel.has(v.file)&&v.queued&&v.status!=='published').length;
+  if(!confirm(`删除选中的 ${fs.length} 条成片？\n文件会放进 Windows 回收站，误删可以从回收站恢复。`+(inQ?`\n其中 ${inQ} 条在发布队列里，会一起移出队列。`:'')))return;
+  const r=await post('/api/videos/delete',{files:fs});vSel.clear();await loadVideos();refresh()};
 $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=await get('/api/variants/info');
   openDrawer('配乐裂变',`
     <div class="prev"><img src="/thumb?f=${encodeURIComponent(f)}"><div><div class="vname">${esc(f)}</div><div class="sub" style="margin-top:6px">每首音乐生成一个版本</div></div></div>
