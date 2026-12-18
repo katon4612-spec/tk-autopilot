@@ -240,16 +240,48 @@ def tkfarm_replace_proxy(cfg, old, new):
 
 
 def tkfarm_envs(cfg):
+    import csv
     try:
-        lines = (farm_dir(cfg) / "profiles.csv").read_text(encoding="utf-8-sig").splitlines()[1:]
+        with open(farm_dir(cfg) / "profiles.csv", newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f))
     except FileNotFoundError:
         return []
+    from . import proxies
+    lib = proxies.load()
     out = []
-    for line in lines:
-        p = line.split(",")
-        if p and p[0]:
-            out.append({"name": p[0], "country": p[1] if len(p) > 1 else "", "note": p[3] if len(p) > 3 else ""})
+    for r in rows:
+        name = (r.get("name") or "").strip()
+        if not name:
+            continue
+        px = (r.get("proxy") or "").strip()
+        e = {"name": name, "country": (r.get("country") or "").strip(), "note": (r.get("note") or "").strip()}
+        if px.lower() in ("direct", "直连"):
+            e["addr"] = "本机直连"
+        elif px:
+            try:
+                e["addr"] = proxies.mask(px)
+            except Exception:
+                e["addr"] = px.split("://", 1)[0] + "://…"
+            hp = _host_port(px)
+            hit = next((x for x in lib if x.get("url") == px or (hp and _host_port(x.get("url") or "") == hp)), None)
+            if hit:      # IP 库里有这条线路：带上名字和检测到的出口 IP
+                ck = hit.get("check") or {}
+                e.update(ip_name=hit.get("name") or "", ip=ck.get("ip") or "", ip_country=ck.get("country") or "")
+        out.append(e)
     return out
+
+
+def _host_port(url):
+    from . import nodes
+    try:
+        if nodes.is_node(url):
+            n = nodes.parse_node(url)[0]
+            return f"{n.get('server') or n.get('host')}:{n.get('port') or n.get('server_port')}"
+        from urllib.parse import urlsplit
+        u = urlsplit(url if "://" in url else "http://" + url)
+        return f"{u.hostname}:{u.port}"
+    except Exception:
+        return ""
 
 
 def with_hubstudio(cfg, acc, fn):
