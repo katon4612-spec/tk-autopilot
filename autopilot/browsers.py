@@ -148,12 +148,22 @@ def tkfarm_open(cfg, acc):
     if not prof:
         raise RuntimeError(f"账号 {acc['name']} 还没选 tk-farm 环境")
     log(f"正在打开 tk-farm 环境 {prof}：窗口出来后自己登录 TikTok，登录好直接关掉窗口")
-    r = _farm_run(cfg, ["-u", "tkfarm.py", "open", prof])
-    out = (r.stdout or "") + (r.stderr or "")
-    for line in out.strip().splitlines()[-8:]:
-        log("  tk-farm: " + line)
-    if r.returncode not in (0, None):
-        raise RuntimeError(f"tk-farm 打开环境失败（退出码 {r.returncode}）")
+    import os, subprocess
+    py, farm = farm_python(cfg), farm_dir(cfg)
+    if not py or not (farm / "tkfarm.py").exists():
+        raise RuntimeError("没找到 tk-farm：在「设置」里点「一键更新」会自动装上")
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    # 边跑边把 tk-farm 的输出写进运行日志，卡在哪一步一看就知道
+    proc = subprocess.Popen([py, "-u", "tkfarm.py", "open", prof], cwd=str(farm), env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                            errors="replace", creationflags=core.NOWIN)
+    for line in proc.stdout:
+        if line.strip():
+            log("  tk-farm: " + line.rstrip())
+    code = proc.wait()
+    if code not in (0, None):
+        raise RuntimeError(f"tk-farm 打开环境失败（退出码 {code}），原因看上面 tk-farm 开头的几行")
+    log(f"tk-farm 环境 {prof} 的窗口已关闭")
 
 
 def tkfarm_add_env(cfg, proxy, country, note=""):
