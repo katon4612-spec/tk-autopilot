@@ -269,6 +269,14 @@ def proxy_api(path, body, c):
             url, cc = p["url"], cc or (p.get("check") or {}).get("cc") or ""
         if not url:
             raise ValueError("先选一条 IP 或填代理")
+        if url == "direct" and not cc:                 # 本机直连：按这台电脑自己的出口 IP 定国家
+            try:
+                import requests
+                ss = requests.Session()
+                ss.trust_env = False                 # 不走系统代理，和 tk-farm 直连看到的一样
+                cc = ss.get("http://ip-api.com/json/?fields=countryCode", timeout=10).json().get("countryCode") or ""
+            except Exception:
+                cc = ""
         before = {e["name"] for e in browsers.tkfarm_envs(c)}
         name = browsers.tkfarm_add_env(c, url, cc, (body.get("note") or "").strip())
         return {"msg": (f"这条线路已经有环境 {name}，已选上" if name in before else f"已在 tk-farm 新建环境 {name}"),

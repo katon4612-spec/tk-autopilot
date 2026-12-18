@@ -112,6 +112,8 @@ def parse_proxy(s):
     """支持 socks5:// http:// https:// 代理、host:port:user:pass (以及无认证 host:port),
     以及节点链接 vless / vmess / trojan / ss / hysteria2 / tuic (每个环境单独起内核)"""
     s = s.strip()
+    if s.lower() in ("direct", "直连"):          # 本机直连：不走代理，用这台电脑自己的网络
+        return {"type": "direct", "host": "本机", "port": "直连", "user": None, "password": None}
     import core
     if core.is_node(s):
         ob, _ = core.parse_node(s)
@@ -172,6 +174,13 @@ class Forwarder:
         return self
 
     async def _upstream(self, host, port):
+        if self.px.get("type") == "direct":
+            self.via = "本机直连"
+            try:
+                return await asyncio.wait_for(asyncio.open_connection(host, port), 30)
+            except Exception as e:
+                self.last_error = "本机直连 %s:%s 失败: %s" % (host, port, explain(e))
+                raise ConnectionError(self.last_error)
         from python_socks import ProxyType
         from python_socks.async_.asyncio import Proxy
         kw = dict(proxy_type=ProxyType.SOCKS5, host=self.px["host"], port=self.px["port"],
@@ -705,6 +714,8 @@ def launch(profile, action):
                 tail = ""
             sys.exit("[失败] 节点不通, 没有打开窗口。\n原因: %s\n内核日志: %s" % (e, tail or "无"))
         front = "已启用前置代理" if fw.front else "未使用前置代理"
+        if px["type"] == "direct":
+            sys.exit("[失败] 本机网络连不上外网, 没有打开窗口。\n原因: %s" % e)
         for f in ([fw.front] if fw.front else [None] + fw.auto):
             diagnose(px, f)
         sys.exit("[失败] 代理不通, 没有打开窗口。\n原因: %s\n(%s)" % (e, front))
@@ -839,6 +850,9 @@ def cmd_diag(a):
     from python_socks.sync import Proxy
     profile = get_profile(a.name)
     px = parse_proxy(profile["proxy"])
+    if px["type"] == "direct":
+        print("这个环境是本机直连, 没有代理可诊断")
+        return
     if px["type"] == "node":
         print("这是 %s 节点 (%s:%s), 握手诊断只适用于 SOCKS5/HTTP 代理。请用「测代理」, 失败时看 profiles/%s/node/node.log"
               % (px["proto"], px["host"], px["port"], profile["name"]))
