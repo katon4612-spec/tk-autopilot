@@ -972,8 +972,8 @@ function renderIps(){
 function ipAddDlg(){openDrawer('批量添加 IP',`
   <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\nvless://…　hy2://…　vmess://…　trojan://…　ss://…　tuic://…\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
     <div class="help">支持 http / socks5；没写协议的（如 IP:端口:用户名:密码）按下面选的协议处理。也支持节点分享链接（vless / vmess / trojan / ss / hysteria2(hy2) / tuic），软件会用 sing-box 内核在本机转一下，第一次用会自动下载内核（约 15MB）。带密码的 socks5 也能用（会经本机内核转一下）。直连不通的线路可以在「设置」→「前置中转」里配一个前置。重复的会自动跳过。</div></div>
-  <div class="fi"><label>没写协议的按</label><select class="f" id="ipScheme"><option value="http">http 处理</option><option value="socks5">socks5 处理</option></select>
-    <div class="help">像 IP:端口:用户名:密码 这种没写 http:// 或 socks5:// 的，按这里选的协议。不确定就问代理商，协议选错会出现「能查到 IP 但打不开 TikTok」。</div></div>
+  <div class="fi"><label>没写协议的按</label><select class="f" id="ipScheme"><option value="auto">自动识别（推荐）</option><option value="http">http 处理</option><option value="socks5">socks5 处理</option></select>
+    <div class="help">像 IP:端口:用户名:密码 这种没写 http:// 或 socks5:// 的：自动识别会连上去看它是 socks5 还是 http；连不上时按 http。识别错了可以在「编辑」里改协议。</div></div>
   <div class="fi"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ipChk" checked>添加后马上检测</label></div>`,
   `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipGo">添加</button>`);
   $('#ipGo').onclick=async()=>{const t=$('#ipText').value;if(!t.trim())return;$('#ipGo').disabled=true;$('#ipGo').textContent=$('#ipChk').checked?'添加并检测中…':'添加中…';
@@ -985,7 +985,7 @@ $('#ipBody').addEventListener('click',async e=>{const b=e.target.closest('[data-
   if(k==='del'){if(!confirm(`删除 IP「${x.name}」？`))return;await post('/api/proxies/delete',{ids:[id]});return loadIps()}
   if(k==='edit'){openDrawer('编辑 IP',`<div class="fi"><label>名称</label><input class="f" id="ipN" style="width:100%" value="${esc(x.name)}"></div>
     <div class="fi"><label>地址</label><input class="f" id="ipU" style="width:100%" placeholder="${esc(x.addr)}"><div class="help">留空 = 不改（密码不会显示出来）</div></div>
-    ${/^(http|https|socks5h?):/.test(x.addr)?`<div class="fi"><label>协议</label><select class="f" id="ipSch"><option value="">不改（现在是 ${esc(x.addr.split(':')[0])}）</option><option value="http">改成 http</option><option value="socks5">改成 socks5</option></select></div>`:''}
+    ${/^(http|https|socks5h?):/.test(x.addr)?`<div class="fi"><label>协议</label><select class="f" id="ipSch"><option value="">不改（现在是 ${esc(x.addr.split(':')[0])}）</option><option value="auto">自动识别</option><option value="http">改成 http</option><option value="socks5">改成 socks5</option></select></div>`:''}
     <div class="fi"><label>备注</label><input class="f" id="ipNote" style="width:100%" value="${esc(x.note||'')}" placeholder="比如：到期时间、供应商"></div>`,
     `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="ipSave">保存</button>`);
     $('#ipSave').onclick=async()=>{await post('/api/proxies/update',{id,name:$('#ipN').value,note:$('#ipNote').value,url:$('#ipU').value.trim(),scheme:$('#ipSch')?$('#ipSch').value:''});closeDrawer();loadIps()}}});

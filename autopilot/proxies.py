@@ -26,8 +26,45 @@ def save(items):
     core.write_json(FILE, items)
 
 
+def detect_scheme(host, port, timeout=6):
+    """连上去握手看看是 socks5 还是 http：socks5 服务器会回 0x05 开头；连不上返回 None"""
+    import socket
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout) as s:
+            s.settimeout(timeout)
+            s.sendall(b"\x05\x02\x00\x02")            # socks5：支持 无认证 / 用户名密码
+            b = s.recv(2)
+            if b[:1] == b"\x05":
+                return "socks5"
+    except OSError:
+        pass
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout) as s:
+            s.settimeout(timeout)
+            s.sendall(b"CONNECT www.tiktok.com:443 HTTP/1.1\r\nHost: www.tiktok.com:443\r\n\r\n")
+            if s.recv(5) == b"HTTP/":
+                return "http"
+    except OSError:
+        return None
+    return None
+
+
+_DETECTED = {}
+
+
+def _detect_cached(host, port):
+    k = f"{host}:{port}"
+    if k not in _DETECTED:
+        _DETECTED[k] = detect_scheme(host, port)
+    return _DETECTED[k]
+
+
 def normalize(line, default="http"):
-    """各种写法 → scheme://user:pass@host:port；没写协议的按 default（http / socks5）处理；认不出返回 None"""
+    """各种写法 → scheme://user:pass@host:port；没写协议的按 default 处理：http / socks5 / auto（连上去自动识别）；认不出返回 None"""
+    if default == "auto" and "://" not in (line or "") and not nodes.is_node(line or ""):
+        t = (line or "").strip()
+        hp = t.rsplit("@", 1)[1].split(":") if "@" in t and t.count(":") == 2 else t.split(":")[:2]
+        default = (_detect_cached(hp[0], hp[1]) if len(hp) == 2 and hp[1].isdigit() else None) or "http"
     default = default if default in ("http", "socks5") else "http"
     s = (line or "").strip()
     if not s or s.startswith("#"):
@@ -184,6 +221,8 @@ def check_one(p, timeout=15, front="", mode="off"):
 
 def _check_route(p, front, timeout):
     res = {"at": int(time.time())}
+    if not front and not nodes.is_node(p["url"]):       # 普通 http/socks5（含带密码的）检测直接连，不需要本机内核
+        return _check_via(p, p["url"], res, timeout)
     try:
         with nodes.local_proxy(p["url"], "check_" + p["id"], front or None) as url:
             return _check_via(p, url, res, timeout)

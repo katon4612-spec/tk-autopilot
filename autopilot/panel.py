@@ -218,7 +218,7 @@ def proxy_api(path, body, c):
                            "check": p.get("check") or {}, "used_by": use.get(p["id"], []), "warn": proxies.warnings(p["url"])}
                           for p in proxies.load()]}
     if path == "/api/proxies/add":
-        r = proxies.add_lines(body.get("text", ""), body.get("scheme") or "http")
+        r = proxies.add_lines(body.get("text", ""), body.get("scheme") or "auto")
         if body.get("check") and r["ids"]:
             proxies.check(r["ids"])
         return {"msg": f"加了 {r['added']} 条" + (f"，{len(r['bad'])} 行认不出：{'；'.join(r['bad'][:3])}" if r["bad"] else ""), **r}
@@ -234,8 +234,14 @@ def proxy_api(path, body, c):
                 raise ValueError("代理地址格式认不出")
             if u != p["url"]:
                 p["url"], p["check"] = u, {}
-        if body.get("scheme") in ("http", "socks5") and not proxies.nodes.is_node(p["url"]):
-            u = proxies.set_scheme(p["url"], body["scheme"])
+        if body.get("scheme") in ("http", "socks5", "auto") and not proxies.nodes.is_node(p["url"]):
+            sch = body["scheme"]
+            if sch == "auto":
+                pu = proxies.urlsplit(p["url"])
+                sch = proxies.detect_scheme(pu.hostname, pu.port)
+                if not sch:
+                    raise ValueError("连不上这个 IP 和端口，识别不了协议")
+            u = proxies.set_scheme(p["url"], sch)
             if u != p["url"]:
                 p["url"], p["check"] = u, {}
         for k in ("name", "note"):
