@@ -193,7 +193,9 @@ def tiktok_check(req, timeout=15):
         return {"tiktok": r.status_code < 500, "tiktok_err": "" if r.status_code < 500 else f"TikTok 返回 {r.status_code}"}
     except Exception as e:
         m = str(e)
-        if "502" in m or "Bad Gateway" in m or "Tunnel connection failed" in m:
+        if any(k in m for k in ("10054", "ConnectionReset", "Connection aborted", "RemoteDisconnected")):
+            m = "连接 TikTok 时被强行断开（10054），这条线路屏蔽了 TikTok，请换线路"
+        elif "502" in m or "Bad Gateway" in m or "Tunnel connection failed" in m:
             m = "代理拒绝连接 TikTok（502），这条线路可能屏蔽了 TikTok"
         elif "timed out" in m.lower():
             m = "打开 TikTok 超时"
