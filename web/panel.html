@@ -611,7 +611,8 @@ function renderVideos(){
     <span class="cb">${vSel.has(v.file)?'✓':''}</span>${v.status?`<span class="badge tag s-${v.status}">${STATUS[v.status]}</span>`:''}
     <img loading="lazy" src="/thumb?f=${encodeURIComponent(v.file)}"><span class="play" data-play title="预览">▶</span>
     <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.(mp4|mov)$/i,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
-  $('#vFoot').textContent=`共 ${V.length} 条 · 未进队列 ${V.filter(v=>!v.queued).length} 条`+(vSel.size?` · 已选 ${vSel.size} 条`:'');
+  {const q=V.filter(v=>v.queued).length,hidden=V.length-list.length;
+  $('#vFoot').textContent=`成片文件夹共 ${V.length} 条（${q} 条已在发布队列）`+(hidden?` · 这里显示 ${list.length} 条，隐藏了 ${hidden} 条${hide&&q?'（已在队列的）':''}`:'')+(vSel.size?` · 已选 ${vSel.size} 条`:'');}
   $('#varBtn').disabled=vSel.size!==1||busy();$('#addBtn').disabled=!vSel.size;$('#addBtn').textContent=vSel.size?`加入队列（${vSel.size}）`:'加入队列';
 }
 $('#hideQueued').onchange=renderVideos;$('#vSearch').oninput=renderVideos;
