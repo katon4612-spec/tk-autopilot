@@ -26,8 +26,9 @@ def save(items):
     core.write_json(FILE, items)
 
 
-def normalize(line):
-    """各种写法 → scheme://user:pass@host:port；认不出返回 None"""
+def normalize(line, default="http"):
+    """各种写法 → scheme://user:pass@host:port；没写协议的按 default（http / socks5）处理；认不出返回 None"""
+    default = default if default in ("http", "socks5") else "http"
     s = (line or "").strip()
     if not s or s.startswith("#"):
         return None
@@ -41,11 +42,11 @@ def normalize(line):
         parts = s.split(":")
         if len(parts) >= 4 and parts[1].isdigit():      # host:port:user:pass（密码里可以有 : 和 @）
             pw = ":".join(parts[3:])
-            s = f"http://{quote(parts[2], safe='')}:{quote(pw, safe='')}@{parts[0]}:{parts[1]}"
+            s = f"{default}://{quote(parts[2], safe='')}:{quote(pw, safe='')}@{parts[0]}:{parts[1]}"
         elif "@" in s:                                 # user:pass@host:port
-            s = "http://" + s
+            s = f"{default}://" + s
         elif len(parts) == 2:
-            s = f"http://{s}"
+            s = f"{default}://{s}"
         else:
             return None
     u = urlsplit(s)
@@ -79,7 +80,14 @@ def mask(url):
     return f"{u.scheme}://{user}{u.hostname}:{u.port}"
 
 
-def add_lines(text):
+def set_scheme(url, scheme):
+    """http ↔ socks5 互换协议，其它不变"""
+    if nodes.is_node(url) or "://" not in url:
+        return url
+    return scheme + "://" + url.split("://", 1)[1]
+
+
+def add_lines(text, default="http"):
     items = load()
     have = {p["url"] for p in items}
     added, bad = [], []
@@ -90,9 +98,9 @@ def add_lines(text):
         line = raw.strip()
         if " " in line:                                 # 「名称 代理」也行
             first, rest = line.split(None, 1)
-            if normalize(rest):
+            if normalize(rest, default):
                 name, line = first, rest
-        url = normalize(line)
+        url = normalize(line, default)
         if not url:
             why = node_error(line) if nodes.is_node(line) else ""
             bad.append(raw.strip()[:40] + (f"（{why}）" if why else ""))

@@ -186,6 +186,19 @@ def tkfarm_add_env(cfg, proxy, country, note=""):
     return name
 
 
+def tkfarm_replace_proxy(cfg, old, new):
+    """IP 库里一条线路改了地址/协议：tk-farm 里用这条线路的环境跟着改（指纹和 Cookie 不变），返回改了哪些环境"""
+    if not farm_python(cfg) or not (farm_dir(cfg) / "profiles.csv").exists():
+        return []
+    code = ("import sys,json,tkfarm as t;rows=t.read_profiles();ch=[r['name'] for r in rows if r['proxy']==sys.argv[1]];"
+            "[r.update(proxy=sys.argv[2]) for r in rows if r['proxy']==sys.argv[1]];ch and t.write_profiles(rows);"
+            "print('@@'+json.dumps(ch))")
+    r = _farm_run(cfg, ["-c", code, old, new], timeout=30)
+    line = next((x for x in (r.stdout or "").splitlines() if x.startswith("@@")), "@@[]")
+    import json
+    return json.loads(line[2:])
+
+
 def tkfarm_envs(cfg):
     try:
         lines = (farm_dir(cfg) / "profiles.csv").read_text(encoding="utf-8-sig").splitlines()[1:]

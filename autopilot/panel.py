@@ -218,7 +218,7 @@ def proxy_api(path, body, c):
                            "check": p.get("check") or {}, "used_by": use.get(p["id"], []), "warn": proxies.warnings(p["url"])}
                           for p in proxies.load()]}
     if path == "/api/proxies/add":
-        r = proxies.add_lines(body.get("text", ""))
+        r = proxies.add_lines(body.get("text", ""), body.get("scheme") or "http")
         if body.get("check") and r["ids"]:
             proxies.check(r["ids"])
         return {"msg": f"加了 {r['added']} 条" + (f"，{len(r['bad'])} 行认不出：{'；'.join(r['bad'][:3])}" if r["bad"] else ""), **r}
@@ -227,16 +227,24 @@ def proxy_api(path, body, c):
         p = next((x for x in items if x["id"] == body.get("id")), None)
         if not p:
             raise ValueError("没有这条 IP")
+        old = p["url"]
         if body.get("url"):
             u = proxies.normalize(body["url"])
             if not u:
                 raise ValueError("代理地址格式认不出")
             if u != p["url"]:
                 p["url"], p["check"] = u, {}
+        if body.get("scheme") in ("http", "socks5") and not proxies.nodes.is_node(p["url"]):
+            u = proxies.set_scheme(p["url"], body["scheme"])
+            if u != p["url"]:
+                p["url"], p["check"] = u, {}
         for k in ("name", "note"):
             if k in body:
                 p[k] = str(body[k]).strip()[:60]
         proxies.save(items)
+        moved = browsers.tkfarm_replace_proxy(c, old, p["url"]) if p["url"] != old else []
+        if moved:
+            core.log(f"IP「{p['name']}」改了地址，tk-farm 环境 {'、'.join(moved)} 已同步")
         return {"msg": "已保存"}
     if path == "/api/proxies/delete":
         ids = set(body.get("ids") or [])
