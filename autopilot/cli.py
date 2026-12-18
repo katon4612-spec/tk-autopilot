@@ -68,6 +68,10 @@ def main(argv=None):
     p.add_argument("--intro", type=float, help="跳过每首歌开头几秒")
     p.add_argument("--queue", action="store_true", help="生成后按账号轮流加入发布队列")
     p.add_argument("--per-account", type=int, default=1, help="每个账号最多放几条同画面版本（0 = 不限，默认 1）")
+    p.add_argument("--beat", action="store_true", help="卡点重剪：按每首歌的节拍重新剪画面（不只是换音乐）")
+    p.add_argument("--seconds", type=float, default=15, help="卡点重剪每条多少秒（默认 15）")
+    p.add_argument("--pace", choices=["fast", "mid", "slow"], default="mid", help="镜头节奏：fast 0.8~1.8 秒 / mid 1.2~3 秒 / slow 2~4 秒")
+    p.add_argument("--order", choices=["random", "time"], default="random", help="片段顺序：random 打乱 / time 按原视频先后")
 
     p = sub.add_parser("music", help="从免版权曲库（Openverse）按关键词批量下载背景音乐")
     p.add_argument("keywords", help="关键词，逗号分隔，英文效果最好，如 happy ukulele,cute,upbeat")
@@ -182,7 +186,8 @@ def main(argv=None):
     elif a.cmd == "variants":
         from . import variants
         with core.Lock("配乐裂变"):
-            r = variants.make(a.video, a.n, a.music_dir, a.intro)
+            r = (variants.make_beat(a.video, a.n, a.music_dir, a.intro, a.seconds, a.pace, a.order) if a.beat
+                 else variants.make(a.video, a.n, a.music_dir, a.intro))
             if a.queue and r["made"]:
                 r.update(variants.queue(r["source"], [m["file"] for m in r["made"]], a.per_account,
                                         {m["file"]: m["credit"] for m in r["made"] if m.get("credit")}))

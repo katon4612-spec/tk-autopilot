@@ -619,7 +619,16 @@ $('#vGrid').onclick=e=>{const v=e.target.closest('.v');if(!v)return;if(e.target.
 $('#selNone').onclick=()=>{vSel.clear();renderVideos()};
 $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=await get('/api/variants/info');
   openDrawer('配乐裂变',`
-    <div class="prev"><img src="/thumb?f=${encodeURIComponent(f)}"><div><div class="vname">${esc(f)}</div><div class="sub" style="margin-top:6px">画面不变，换上不同的背景音乐，每首音乐生成一个版本</div></div></div>
+    <div class="prev"><img src="/thumb?f=${encodeURIComponent(f)}"><div><div class="vname">${esc(f)}</div><div class="sub" style="margin-top:6px">每首音乐生成一个版本</div></div></div>
+    <div class="fi"><label>裂变方式</label><div style="display:flex;gap:18px;flex-wrap:wrap">
+      <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="vrMode" value="beat" checked><b>卡点重剪</b>（推荐）</label>
+      <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="vrMode" value="swap">只换音乐（画面不变）</label></div>
+      <div class="help" id="vrModeHelp"></div></div>
+    <div id="vrBeat" style="border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:14px">
+      <div class="fi"><label>每条多少秒</label><select class="f" id="vrSec"><option>10</option><option selected>15</option><option>20</option><option>30</option><option value="c">自定义…</option></select>
+        <input class="f" id="vrSecC" type="number" min="3" max="180" value="15" style="width:90px" hidden> <span class="sub">秒（歌不够长就按歌的长度）</span></div>
+      <div class="fi"><label>镜头节奏</label><select class="f" id="vrPace"><option value="fast">快：每个镜头 0.8~1.8 秒</option><option value="mid" selected>中：1.2~3 秒</option><option value="slow">慢：2~4 秒</option></select></div>
+      <div class="fi" style="margin-bottom:0"><label>片段顺序</label><select class="f" id="vrOrder"><option value="random">打乱（每条更不一样）</option><option value="time">按原视频先后</option></select></div></div>
     <div class="fi"><label>音乐文件夹</label><div class="sub" style="word-break:break-all">${esc(info.dir)}</div>
       <div class="help">${info.songs.length?`里面有 <b>${info.songs.length}</b> 首音乐（m4a/mp3/wav）`:'<span style="color:var(--bad)">里面还没有音乐，先把音乐文件放进这个文件夹</span>'}。音乐会按视频长度自动裁剪，太短就循环，结尾淡出，音量统一。${info.credited?`其中 ${info.credited} 首是 CC BY 授权，入队时文案末尾会自动加署名。`:''}</div></div>
     <div class="fi" style="border:1px dashed var(--line);border-radius:10px;padding:12px"><label>下载免版权音乐</label>
@@ -636,8 +645,14 @@ $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=awai
       <div class="alert" style="margin-top:10px;background:#fff7e6;color:#ad6800;border-color:#ffd591">画面完全相同的视频，同一个账号发多条容易被判为重复内容而限流。建议每个账号只放 1 条，多出来的版本留给其他账号。没加入队列的版本仍在成片库里。</div></div>`,
     `<button class="btn" id="vrCancel">取消</button><button class="btn pri" id="vrGo" ${info.songs.length?'':'disabled'}>开始生成</button>`);
   $('#vrCancel').onclick=closeDrawer;
+  const vrSync=()=>{const beat=document.querySelector('[name=vrMode]:checked').value==='beat';$('#vrBeat').hidden=!beat;
+    $('#vrModeHelp').innerHTML=beat?'每首歌先检测节拍，按节拍把这条视频切成一个个镜头重新拼：切点落在鼓点上，每首歌的切点、挑的片段、顺序都不一样，出来的是不同的视频。画面要重新编码，每条几秒。':'画面完全不变，只换背景音乐（同画面多发容易被判重复，适合分给不同账号）。'};
+  document.querySelectorAll('[name=vrMode]').forEach(r=>r.onchange=vrSync);vrSync();
+  $('#vrSec').onchange=()=>{$('#vrSecC').hidden=$('#vrSec').value!=='c'};
   $('#muGo').onclick=async()=>{const kw=$('#muKw').value.trim();if(!kw)return;const args=['music',kw,'-n',String(+$('#muN').value||20)];if($('#muCc0').checked)args.push('--cc0-only');closeDrawer();await task(args,'下载音乐 '+kw)};
   $('#vrGo').onclick=async()=>{const n=+$('#vrN').value||info.songs.length,args=['variants',f,'-n',String(n),'--intro',String(+$('#vrIntro').value||0),'--per-account',String(+$('#vrPer').value||0)];
+    if(document.querySelector('[name=vrMode]:checked').value==='beat'){const sec=$('#vrSec').value==='c'?(+$('#vrSecC').value||15):+$('#vrSec').value;
+      args.push('--beat','--seconds',String(sec),'--pace',$('#vrPace').value,'--order',$('#vrOrder').value)}
     if($('#vrQ').checked)args.push('--queue');closeDrawer();vSel.clear();renderVideos();await task(args,`配乐裂变 ${f} × ${n}`)}};
 $('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
 

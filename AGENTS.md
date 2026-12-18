@@ -29,6 +29,7 @@ Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根�
 | `render NAME` | 按 data/plans/NAME.json 渲染（你可以先改方案里的 file/start 再渲染） |
 | `music "关键词,关键词" [-n 20] [--cc0-only] [--source jamendo]` | 从 Openverse 免版权曲库下载背景音乐到 data/music/变体（只要 CC0 / CC BY / CC BY-SA；出处记在 credits.json，CC BY 的歌入队时文案末尾自动加署名，不要删掉署名）。`--source jamendo` 用用户自己在设置里填的 Jamendo client_id（接口仅限非商业用途），只下 CC BY / BY-SA，署名会带 via Jamendo 和歌曲链接。不要从 TikTok/抖音等平台下载或提取音乐 |
 | `variants VIDEO [-n N] [--intro 秒] [--queue] [--per-account 1]` | 配乐裂变：一条成片换上 data/music/变体 里的每首音乐，各生成一个版本；`--queue` 按账号轮流入队，每个账号默认最多 1 条同画面版本（同画面多发易被判重复内容，不要随意调高） |
+| `variants VIDEO --beat [--seconds 15] [--pace fast/mid/slow] [--order random/time]` | 卡点重剪：每首歌检测节拍（beats.py），按节拍把成片切成镜头重新拼成指定秒数，每首歌切点/片段/顺序都不同；方案写在 data/plans/<成片>_卡点NN.json。每日流水线用它：设置 `variants.mode = "beat"` |
 | `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
 | `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |
 | `publish [--live] [--account A] [--item ID]` | 发布；**不加 --live 只演练**（停在发布按钮前） |
