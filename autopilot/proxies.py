@@ -184,6 +184,22 @@ def _check_route(p, front, timeout):
         return res
 
 
+def tiktok_check(req, timeout=15):
+    """经这条线路打开 TikTok 首页：有的代理能查 IP 却屏蔽了 TikTok（浏览器里报 PROXY_BAD_GATEWAY）"""
+    try:
+        r = requests.get("https://www.tiktok.com/", proxies={"http": req, "https": req}, timeout=timeout,
+                         headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                                                "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"}, allow_redirects=True)
+        return {"tiktok": r.status_code < 500, "tiktok_err": "" if r.status_code < 500 else f"TikTok 返回 {r.status_code}"}
+    except Exception as e:
+        m = str(e)
+        if "502" in m or "Bad Gateway" in m or "Tunnel connection failed" in m:
+            m = "代理拒绝连接 TikTok（502），这条线路可能屏蔽了 TikTok"
+        elif "timed out" in m.lower():
+            m = "打开 TikTok 超时"
+        return {"tiktok": False, "tiktok_err": m[:120]}
+
+
 def _check_via(p, url, res, timeout):
     req = url.replace("socks5://", "socks5h://", 1)        # 让代理端解析域名
     r0 = time.time()
@@ -196,6 +212,7 @@ def _check_via(p, url, res, timeout):
         res.update(ok=True, ms=int((time.time() - r0) * 1000), ip=j.get("query"), country=j.get("country"),
                    cc=j.get("countryCode"), region=j.get("regionName"), city=j.get("city"),
                    isp=j.get("isp") or j.get("org"), hosting=bool(j.get("hosting")))
+        res.update(tiktok_check(req, timeout))
     except Exception as e:
         msg = str(e)
         if "Missing dependencies for SOCKS" in msg:

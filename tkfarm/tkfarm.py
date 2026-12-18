@@ -749,7 +749,14 @@ def launch(profile, action):
 
 def act_open(ctx, profile):
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
-    page.goto("https://www.tiktok.com/", wait_until="domcontentloaded", timeout=90000)
+    try:
+        page.goto("https://www.tiktok.com/", wait_until="domcontentloaded", timeout=90000)
+    except Exception as e:      # 打不开也不关窗口，让用户看到页面、自己刷新
+        msg = str(e).splitlines()[0]
+        print("[提示] 打开 TikTok 失败: %s" % msg)
+        if "PROXY_BAD_GATEWAY" in msg or "PROXY_CONNECTION_REFUSED" in msg:
+            print("[提示] 这条代理连不上 TikTok (代理商可能屏蔽了 TikTok), 换一条线路试试")
+        print("[提示] 窗口先留着, 可以在窗口里手动刷新; 用完直接关掉窗口")
 
 
 def act_check(ctx, profile):

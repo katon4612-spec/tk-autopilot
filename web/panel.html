@@ -801,7 +801,7 @@ $('#accNew').onclick=()=>editAcc(-1);
 async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',backend:'local',proxy:'',proxy_id:'',profile:'',daily_limit:1,enabled:true,preset:TP.current&&TP.current!==TP.default?TP.current:''};const b=a.backend||'local';
   const pxSel=a.proxy_id?a.proxy_id:a.proxy?'__manual':'';
   const ipOpts=IPS.map(x=>{const others=x.used_by.filter(n=>n!==a.name),c=x.check||{};
-    return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
+    return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${c.ok&&c.tiktok===false?'（TikTok 打不开）':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
   const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
   openDrawer(i>=0?'编辑账号':'新建账号',`
     <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
@@ -815,7 +815,7 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
       <input class="f" id="aProxy" style="width:100%;margin-top:8px" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
       <div class="help">一个号配一条独立线路，国家和账号地区一致；不填就用本机网络。保存后在列表里点「打开窗口登录」，在弹出的窗口里自己登录 TikTok，登录好关掉窗口即可。</div></div>
     <div class="fi" id="aTk"><label>tk-farm 环境</label><select class="f" id="aProfile" style="width:100%"><option value="">请选择</option>${envOpts}</select>
-      <div style="display:flex;gap:8px;margin-top:8px"><select class="f" id="aTkIp" style="flex:1"><option value="">用 IP 库的线路新建环境…</option>${IPS.map(x=>{const c=x.check||{};return `<option value="${x.id}">${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}</option>`}).join('')}<option value="__manual">手动填代理…</option></select>
+      <div style="display:flex;gap:8px;margin-top:8px"><select class="f" id="aTkIp" style="flex:1"><option value="">用 IP 库的线路新建环境…</option>${IPS.map(x=>{const c=x.check||{};return `<option value="${x.id}">${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok&&c.tiktok===false?'（TikTok 打不开）':''}</option>`}).join('')}<option value="__manual">手动填代理…</option></select>
         <button class="btn" id="aTkNew" type="button">新建环境</button></div>
       <input class="f" id="aTkProxy" hidden style="width:100%;margin-top:8px" placeholder="http://用户名:密码@IP:端口　socks5://…　vless://…　hy2://…">
       <div class="help">${S.envs.length?'选一个环境，或用上面的线路新建一个。保存后在列表里点「打开窗口登录」，自己登录 TikTok。':S.tkfarm?'tk-farm 里还没有环境：在上面选一条 IP，点「新建环境」。':'没找到 tk-farm：装在本软件旁边（如 D:\\tk-farm）会自动识别，或在「设置」里填文件夹位置。'}</div></div>
@@ -959,10 +959,11 @@ var IPS=[],IPS_OK=false;
 async function loadIps(quiet){IPS=(await get('/api/proxies')).items||[];IPS_OK=true;$('#nIp').textContent=IPS.length;if(!quiet)renderIps();if(page==='acc')renderAccs()}
 function renderIps(){
   $('#ipBody').innerHTML=IPS.map(x=>{const c=x.check||{};
-    const st=c.ok===undefined?'<span class="sub">未检测</span>':c.ok?`<span style="color:#16a34a">${c.ms} ms</span>`:`<span style="color:var(--bad)" title="${esc(c.error||'')}">不通</span>`;
+    const st=(c.ok===undefined?'<span class="sub">未检测</span>':c.ok?`<span style="color:#16a34a">${c.ms} ms</span>`:`<span style="color:var(--bad)" title="${esc(c.error||'')}">不通</span>`)
+      +(c.ok&&c.tiktok===false?`<div style="color:var(--bad)" title="${esc(c.tiktok_err||'')}">TikTok 打不开</div>`:c.ok&&c.tiktok?'<div class="sub">TikTok ✓</div>':'');
     return `<tr data-id="${x.id}"><td><b style="font-weight:500">${esc(x.name)}</b>${x.note?`<div class="sub">${esc(x.note)}</div>`:''}</td>
       <td class="sub">${esc(x.addr)}${x.warn?`<div style="color:#ad6800">⚠ ${esc(x.warn)}</div>`:''}</td>
-      <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}</td>
+      <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}${c.ok&&c.tiktok===false?`<div class="sub" style="color:var(--bad)">${esc(c.tiktok_err||'TikTok 打不开')}</div>`:''}</td>
       <td>${st}${c.via_front?`<div><span class="chip" title="${esc(c.note||'经前置中转')}">经前置</span></div>`:''}</td>
       <td>${x.used_by.length?esc(x.used_by.join('、'))+(x.used_by.length>1?' <span style="color:#ad6800" title="同一条线路给多个账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'}</td>
       <td class="op"><button class="link" data-ip="check">检测</button><button class="link" data-ip="edit">编辑</button><button class="link red" data-ip="del">删除</button></td></tr>`}).join('')
