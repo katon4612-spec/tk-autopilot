@@ -142,12 +142,42 @@ def _farm_run(cfg, args, **kw):
                           encoding="utf-8", errors="replace", creationflags=core.NOWIN, **kw)
 
 
+def farm_env_proxy(cfg, name):
+    import csv
+    try:
+        with open(farm_dir(cfg) / "profiles.csv", newline="", encoding="utf-8-sig") as f:
+            return next(((r.get("proxy") or "").strip() for r in csv.DictReader(f) if (r.get("name") or "").strip() == name), "")
+    except FileNotFoundError:
+        return ""
+
+
+def ensure_farm_core(cfg):
+    """tk-farm 用节点（vless/hy2…）要 sing-box 内核：它自己没有就用本软件的（没有就先下载），复制到 tk-farm\\core"""
+    dst = farm_dir(cfg) / "core" / "sing-box.exe"
+    if dst.exists():
+        return
+    from . import nodes
+    import shutil
+    src = nodes.ensure_core()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    ver = src.parent / "version.txt"
+    if ver.exists():
+        shutil.copy2(ver, dst.parent / "version.txt")
+    log(f"已给 tk-farm 装好 sing-box 内核：{dst}")
+
+
 def tkfarm_open(cfg, acc):
     """用 tk-farm 打开账号绑定的环境窗口，用户自己登录，关掉窗口结束"""
     prof = acc.get("profile") or ""
     if not prof:
         raise RuntimeError(f"账号 {acc['name']} 还没选 tk-farm 环境")
     log(f"正在打开 tk-farm 环境 {prof}：窗口出来后自己登录 TikTok，登录好直接关掉窗口")
+    from . import nodes
+    pf = farm_env_proxy(cfg, prof)
+    settings = core.read_json(farm_dir(cfg) / "settings.json", {})
+    if nodes.is_node(pf) or nodes.is_node(settings.get("front_proxy") or ""):
+        ensure_farm_core(cfg)
     import os, subprocess
     py, farm = farm_python(cfg), farm_dir(cfg)
     if not py or not (farm / "tkfarm.py").exists():
