@@ -801,7 +801,7 @@ function renderAccs(){
   $('#accBody').innerHTML=S.accounts.length?S.accounts.map((a,i)=>{const st=S.accounts_state[a.name],b=a.backend||'local';
     const login=st?(st.ok?`<span class="tag s-posted">已登录</span>`:`<span class="tag s-failed">未登录</span>`)+`<div class="sub">${fmt(st.at)} 检查</div>`:'<span class="tag s-none">未检查</span>';
     const env=S.envs.find(e=>e.name===a.profile);
-    const bind=b==='hubstudio'?`<span class="chip">Hubstudio</span> ${esc(a.containerCode||'未填')}`:b==='tkfarm'?`<span class="chip">tk-farm</span> ${a.profile?esc(a.profile)+(env?'':' <span class="sub" style="color:var(--bad)">（没找到）</span>'):'<span style="color:var(--bad)">未绑定</span>'}`:'<span class="chip">内置浏览器</span>';
+    const bind=b==='hubstudio'?`<span class="chip">Hubstudio</span> ${esc(a.containerCode||'未填')}`:b==='tkfarm'?`<span class="chip">tk-farm</span> ${a.profile?esc(a.profile)+(env?'':' <span class="sub" style="color:var(--bad)">（没找到）</span>')+(()=>{const o=S.accounts.filter(x=>x!==a&&(x.backend||'local')==='tkfarm'&&x.profile===a.profile).map(x=>x.name);return o.length?`<div class="sub" style="color:var(--bad)">和 ${esc(o.join('、'))} 共用一个窗口（会登录成同一个号），点「编辑」新建一个环境</div>`:''})():'<span style="color:var(--bad)">未绑定</span>'}`:'<span class="chip">内置浏览器</span>';
     const lp=a.proxy_id&&IPS.find(x=>x.id===a.proxy_id);
     const px=b==='local'?(a.proxy_id?(lp?`<b style="font-weight:500">${esc(lp.name)}</b><div class="sub">${esc([lp.check.country,lp.check.ip].filter(Boolean).join(' · ')||lp.addr)}</div>`:IPS_OK?'<span style="color:var(--bad)">IP 已被删除</span>':'<span class="sub">…</span>'):a.proxy?esc(pxShow(a.proxy)):'<span class="sub">直连</span>'):b==='tkfarm'&&env?(env.ip?`<b style="font-weight:500">${esc(env.ip)}</b><div class="sub">${esc([env.ip_name,env.ip_country||env.country].filter(Boolean).join(' · '))}</div>`:`<span style="font-weight:500">${esc(env.addr||'—')}</span><div class="sub">${esc(env.country)} · tk-farm 环境</div>`):'<span class="sub">—</span>';
     return `<tr data-i="${i}"><td class="sub">${i+1}</td><td><b style="font-weight:500">${esc(a.name)}</b>${st&&st.handle?`<div class="sub">TikTok：@${esc(st.handle)}</div>`:''}<div class="sub">题材：${esc((TP.topics.find(t=>t.name===(a.preset||TP.default))||{}).title||a.preset||TP.default)}</div></td><td>${bind}</td>
@@ -826,7 +826,9 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
   const pxSel=a.proxy_id?a.proxy_id:a.proxy?'__manual':'';
   const ipOpts=IPS.map(x=>{const others=x.used_by.filter(n=>n!==a.name),c=x.check||{};
     return `<option value="${x.id}" ${x.id===pxSel?'selected':''}>${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok===false?'（检测不通）':''}${c.ok&&c.tiktok===false?'（TikTok 打不开）':''}${others.length?'　⚠ '+esc(others.join('、'))+' 在用':''}</option>`}).join('');
-  const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
+  const envUser=n=>S.accounts.find((x,j)=>j!==i&&(x.backend||'local')==='tkfarm'&&x.profile===n);
+  const envLabel=e=>{const u=envUser(e.name);return `${esc(e.name)}　${esc(e.addr&&e.addr!=='本机直连'?(e.ip||e.addr):e.addr||e.country)}${e.note?'　'+esc(e.note):''}${u?'　（'+esc(u.name)+' 在用）':''}`};
+  const envOpts=S.envs.map(e=>`<option value="${esc(e.name)}" ${e.name===a.profile?'selected':''}>${envLabel(e)}</option>`).join('');
   openDrawer(i>=0?'编辑账号':'新建账号',`
     <div class="fi"><label>账号名 <span class="req">*</span></label><input class="f" id="aName" style="width:100%" value="${esc(a.name)}" placeholder="例如 main-01"><div class="help">自己认得出就行，队列里按这个名字分配（保存后不要随便改，浏览器资料夹按名字存）</div></div>
     <div class="fi"><label>浏览器环境</label><select class="f" id="aBackend" style="width:100%">
@@ -842,7 +844,7 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
       <div style="display:flex;gap:8px;margin-top:8px"><select class="f" id="aTkIp" style="flex:1"><option value="">用 IP 库的线路新建环境…</option>${IPS.map(x=>{const c=x.check||{};return `<option value="${x.id}">${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}${c.ok&&c.tiktok===false?'（TikTok 打不开）':''}</option>`}).join('')}<option value="__direct">本机直连（用这台电脑自己的网络）</option><option value="__manual">手动填代理…</option></select>
         <button class="btn" id="aTkNew" type="button">新建环境</button></div>
       <input class="f" id="aTkProxy" hidden style="width:100%;margin-top:8px" placeholder="http://用户名:密码@IP:端口　socks5://…　vless://…　hy2://…">
-      <div class="help">${S.envs.length?'选一个环境，或用上面的线路新建一个。保存后在列表里点「打开窗口登录」，自己登录 TikTok。「本机直连」用这台电脑自己的网络和 IP，只能建一个，一台电脑最好只给一个号用。':S.tkfarm?'tk-farm 里还没有环境：在上面选一条 IP 或「本机直连」，点「新建环境」。':'没找到 tk-farm：装在本软件旁边（如 D:\\tk-farm）会自动识别，或在「设置」里填文件夹位置。'}</div></div>
+      <div class="help">${S.envs.length?'每个账号要选自己的环境：一个环境就是一个独立窗口（自己的指纹、Cookie、登录状态），两个账号用同一个环境会登录成同一个号。IP 可以重复用：选同一条 IP 再点「新建环境」就是一个新窗口。保存后在列表里点「打开窗口登录」，自己登录 TikTok。':S.tkfarm?'tk-farm 里还没有环境：在上面选一条 IP 或「本机直连」，点「新建环境」。':'没找到 tk-farm：装在本软件旁边（如 D:\\tk-farm）会自动识别，或在「设置」里填文件夹位置。'}</div></div>
     <div class="fi" id="aHub"><label>Hubstudio 环境ID</label><input class="f" id="aCode" style="width:100%" value="${esc(a.containerCode||'')}"></div>
     <div class="fi"><label>题材</label><select class="f" id="aTopic" style="width:100%"><option value="">跟随默认题材（${esc(TP.default)}）</option>${TP.topics.map(t=>`<option value="${esc(t.name)}" ${t.name===a.preset?'selected':''}>${esc(t.title||t.name)}</option>`).join('')}</select>
       <div class="help">这个号发什么内容。每天的流水线按题材分别搜集、剪辑，成片只分给绑定了该题材的账号。</div></div>
@@ -856,12 +858,13 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
     if(!v||(v==='__manual'&&!body.proxy))return toast('先选一条 IP，或手动填代理',1);
     b.disabled=true;b.textContent='新建中…';
     try{const r=await post('/api/tkfarm/add_env',{...body,note:$('#aName').value.trim()});S.envs=r.envs;
-      $('#aProfile').innerHTML='<option value="">请选择</option>'+S.envs.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
+      $('#aProfile').innerHTML='<option value="">请选择</option>'+S.envs.map(e=>`<option value="${esc(e.name)}">${envLabel(e)}</option>`).join('');
       $('#aProfile').value=r.name}catch(e){}finally{b.disabled=false;b.textContent='新建环境'}};
   const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
   $('#aCancel').onclick=closeDrawer;
   $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aPxSel').value==='__manual'?$('#aProxy').value.trim():'',proxy_id:/^__manual$|^$/.test($('#aPxSel').value)?'':$('#aPxSel').value,profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
     if(!n.name)return toast('请填账号名',1);if(n.backend==='tkfarm'&&!n.profile)return toast(S.envs.length?'请选一个 tk-farm 环境':'tk-farm 里还没有环境：在「tk-farm 环境」下面选一条 IP，点「新建环境」',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
+    if(n.backend==='tkfarm'){const u=envUser(n.profile);if(u)return toast(`环境 ${n.profile} 已经给 ${u.name} 用了：一个环境就是一个窗口，共用会登录成同一个号。在下面选 IP 点「新建环境」（IP 可以重复用）`,1)}
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
 

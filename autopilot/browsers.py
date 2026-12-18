@@ -197,33 +197,23 @@ def tkfarm_open(cfg, acc):
 
 
 def tkfarm_add_env(cfg, proxy, country, note=""):
-    """在 tk-farm 里用一条代理新建环境（调用 tk-farm 自己的 add_many），返回新环境名"""
+    """在 tk-farm 里新建一个环境（独立窗口：自己的指纹、Cookie、登录状态），返回新环境名。
+    同一条线路（IP）可以建多个环境，多个账号共用一个 IP 也各有各的窗口。"""
     import json
     country = (country or "XX").upper()[:4]
-    code = ("import json,sys,panel;print('@@'+json.dumps(panel.add_many(sys.argv[1],sys.argv[2]),ensure_ascii=False))")
-    r = _farm_run(cfg, ["-c", code, proxy, country], timeout=60)
+    code = ("import json,sys,tkfarm as t\n"
+            "proxy,cc,note=sys.argv[1],sys.argv[2],sys.argv[3]\n"
+            "t.parse_proxy(proxy)\n"
+            "rows=t.read_profiles();names={r['name'] for r in rows};n=1\n"
+            "while '%s-%03d'%(cc,n) in names: n+=1\n"
+            "name='%s-%03d'%(cc,n);rows.append({'name':name,'country':cc,'proxy':proxy,'note':note})\n"
+            "t.write_profiles(rows);print('@@'+json.dumps(name))")
+    r = _farm_run(cfg, ["-c", code, proxy, country, note or ""], timeout=60)
     line = next((x for x in (r.stdout or "").splitlines() if x.startswith("@@")), "")
     if not line:
-        raise RuntimeError("tk-farm 新建环境失败：" + ((r.stderr or r.stdout or "").strip()[-200:]))
-    res = json.loads(line[2:])
-    if not res.get("added"):
-        import csv
-        try:
-            with open(farm_dir(cfg) / "profiles.csv", newline="", encoding="utf-8-sig") as f:
-                same = [r["name"] for r in csv.DictReader(f) if (r.get("proxy") or "").strip() == proxy.strip()]
-        except FileNotFoundError:
-            same = []
-        if same:                          # 这条线路已经有环境了，直接用它
-            return same[0]
-        raise RuntimeError("没有新建：" + "；".join(res.get("skipped") or ["原因不明"]))
-    name = res["added"][0]
-    if note:
-        rows = tkfarm_envs(cfg)
-        if any(e["name"] == name for e in rows):
-            code2 = ("import sys,tkfarm as t;rows=t.read_profiles();"
-                     "[r.update(note=sys.argv[2]) for r in rows if r['name']==sys.argv[1]];t.write_profiles(rows)")
-            _farm_run(cfg, ["-c", code2, name, note], timeout=30)
-    return name
+        err = (r.stderr or r.stdout or "").strip().splitlines()
+        raise RuntimeError("tk-farm 新建环境失败：" + (err[-1][-200:] if err else "原因不明"))
+    return json.loads(line[2:])
 
 
 def tkfarm_replace_proxy(cfg, old, new):

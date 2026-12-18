@@ -277,9 +277,8 @@ def proxy_api(path, body, c):
                 cc = ss.get("http://ip-api.com/json/?fields=countryCode", timeout=10).json().get("countryCode") or ""
             except Exception:
                 cc = ""
-        before = {e["name"] for e in browsers.tkfarm_envs(c)}
         name = browsers.tkfarm_add_env(c, url, cc, (body.get("note") or "").strip())
-        return {"msg": (f"这条线路已经有环境 {name}，已选上" if name in before else f"已在 tk-farm 新建环境 {name}"),
+        return {"msg": f"已在 tk-farm 新建环境 {name}（独立窗口，已选上）",
                 "name": name, "envs": browsers.tkfarm_envs(c)}
     if path == "/api/proxies/check_front":
         r = proxies.check_front()
