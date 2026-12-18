@@ -784,7 +784,7 @@ function renderAccs(){
       <td>${px}</td>
       <td>${a.daily_limit} 条/天</td><td>${postedToday(a.name)}</td><td>${runway(a)}</td><td>${login}</td>
       <td><label class="sw"><input type="checkbox" data-en ${a.enabled?'checked':''}><span></span></label></td>
-      <td class="op">${b==='local'?'<button class="link" data-a="open" title="打开这个账号的浏览器窗口，自己登录 TikTok">打开窗口登录</button>':''}<button class="link" data-a="check" ${busy()?'disabled':''} title="检查登录，并同步账号名、作品数据，补发置顶评论">检查/同步</button>${st&&st.shot?'<button class="link" data-a="shot">截图</button>':''}<button class="link" data-a="edit">编辑</button><button class="link red" data-a="del">删除</button></td></tr>`}).join('')
+      <td class="op">${b==='local'||b==='tkfarm'?'<button class="link" data-a="open" title="打开这个账号的浏览器窗口，自己登录 TikTok">打开窗口登录</button>':''}<button class="link" data-a="check" ${busy()?'disabled':''} title="检查登录，并同步账号名、作品数据，补发置顶评论">检查/同步</button>${st&&st.shot?'<button class="link" data-a="shot">截图</button>':''}<button class="link" data-a="edit">编辑</button><button class="link red" data-a="del">删除</button></td></tr>`}).join('')
     :`<tr><td colspan="10"><div class="empty">还没有账号<br><button class="btn pri" onclick="editAcc(-1)">＋ 新建账号</button></div></td></tr>`;
 }
 async function saveAccs(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);loadTopics();if(msg)toast(msg);await refresh();renderAccs();renderTpls();fillAccSelects();renderQueue()}
@@ -794,7 +794,7 @@ $('#accBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[d
   if(act==='edit')return editAcc(i);
   if(act==='shot')return view('s',S.accounts_state[a.name].shot);
   if(act==='del'){if(!confirm(`删除账号 ${a.name}？队列里它的视频不会删除。`))return;S.accounts.splice(i,1);return saveAccs('已删除')}
-  if(act==='open'){await post('/api/task',{args:['login',a.name],desc:`打开 ${a.name} 的窗口`});toast('窗口打开后自己登录 TikTok，登录好直接关掉窗口');return}
+  if(act==='open'){if(a.backend==='tkfarm'&&!a.profile)return toast('先编辑账号，选或新建一个 tk-farm 环境',1);await post('/api/task',{args:['login',a.name],desc:`打开 ${a.name} 的窗口`});toast('窗口打开后自己登录 TikTok，登录好直接关掉窗口');return}
   if(act==='check'){if(a.backend==='tkfarm'&&!a.profile)return toast('先编辑账号，绑定一个 tk-farm 环境',1);await post('/api/check',{name:a.name});refresh();go('log')}
 });
 $('#accNew').onclick=()=>editAcc(-1);
@@ -815,7 +815,10 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
       <input class="f" id="aProxy" style="width:100%;margin-top:8px" value="${esc(a.proxy||'')}" placeholder="socks5://用户名:密码@IP:端口　或　http://IP:端口　或　IP:端口:用户名:密码">
       <div class="help">一个号配一条独立线路，国家和账号地区一致；不填就用本机网络。保存后在列表里点「打开窗口登录」，在弹出的窗口里自己登录 TikTok，登录好关掉窗口即可。</div></div>
     <div class="fi" id="aTk"><label>tk-farm 环境</label><select class="f" id="aProfile" style="width:100%"><option value="">请选择</option>${envOpts}</select>
-      <div class="help">${S.envs.length?'环境的代理和登录都在 tk-farm 面板里管理。':S.tkfarm?'tk-farm 里还没有环境：先打开桌面「TK Farm」添加环境，再回来刷新。':'没找到 tk-farm：装在本软件旁边（如 D:\\tk-farm）会自动识别，或在「设置」里填文件夹位置。'}</div></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><select class="f" id="aTkIp" style="flex:1"><option value="">用 IP 库的线路新建环境…</option>${IPS.map(x=>{const c=x.check||{};return `<option value="${x.id}">${esc(x.name)}　${esc([c.country,c.city].filter(Boolean).join(' ')||'未检测')}</option>`}).join('')}<option value="__manual">手动填代理…</option></select>
+        <button class="btn" id="aTkNew" type="button">新建环境</button></div>
+      <input class="f" id="aTkProxy" hidden style="width:100%;margin-top:8px" placeholder="http://用户名:密码@IP:端口　socks5://…　vless://…　hy2://…">
+      <div class="help">${S.envs.length?'选一个环境，或用上面的线路新建一个。保存后在列表里点「打开窗口登录」，自己登录 TikTok。':S.tkfarm?'tk-farm 里还没有环境：在上面选一条 IP，点「新建环境」。':'没找到 tk-farm：装在本软件旁边（如 D:\\tk-farm）会自动识别，或在「设置」里填文件夹位置。'}</div></div>
     <div class="fi" id="aHub"><label>Hubstudio 环境ID</label><input class="f" id="aCode" style="width:100%" value="${esc(a.containerCode||'')}"></div>
     <div class="fi"><label>题材</label><select class="f" id="aTopic" style="width:100%"><option value="">跟随默认题材（${esc(TP.default)}）</option>${TP.topics.map(t=>`<option value="${esc(t.name)}" ${t.name===a.preset?'selected':''}>${esc(t.title||t.name)}</option>`).join('')}</select>
       <div class="help">这个号发什么内容。每天的流水线按题材分别搜集、剪辑，成片只分给绑定了该题材的账号。</div></div>
@@ -823,10 +826,18 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
     <div class="fi"><label>启用</label><label class="sw"><input type="checkbox" id="aEn" ${a.enabled?'checked':''}><span></span></label><div class="help">停用后自动发布、自动分配成片都会跳过这个账号</div></div>`,
     `<button class="btn" id="aCancel">取消</button><button class="btn pri" id="aSave">保存</button>`);
   const pxSync=()=>{$('#aProxy').hidden=$('#aPxSel').value!=='__manual'};pxSync();$('#aPxSel').onchange=pxSync;
+  $('#aTkIp').onchange=()=>{$('#aTkProxy').hidden=$('#aTkIp').value!=='__manual'};
+  $('#aTkNew').onclick=async()=>{const v=$('#aTkIp').value,b=$('#aTkNew');
+    const body=v==='__manual'?{proxy:$('#aTkProxy').value.trim(),country:(prompt('这条线路是哪个国家？填两个字母，比如 TW、US','TW')||'').trim()}:{proxy_id:v};
+    if(!v||(v==='__manual'&&!body.proxy))return toast('先选一条 IP，或手动填代理',1);
+    b.disabled=true;b.textContent='新建中…';
+    try{const r=await post('/api/tkfarm/add_env',{...body,note:$('#aName').value.trim()});S.envs=r.envs;
+      $('#aProfile').innerHTML='<option value="">请选择</option>'+S.envs.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}　${esc(e.country)}${e.note?'　'+esc(e.note):''}</option>`).join('');
+      $('#aProfile').value=r.name}catch(e){}finally{b.disabled=false;b.textContent='新建环境'}};
   const sync=()=>{const v=$('#aBackend').value;$('#aLocal').hidden=v!=='local';$('#aTk').hidden=v!=='tkfarm';$('#aHub').hidden=v!=='hubstudio'};sync();$('#aBackend').onchange=sync;
   $('#aCancel').onclick=closeDrawer;
   $('#aSave').onclick=async()=>{const n={...a,name:$('#aName').value.trim(),backend:$('#aBackend').value,proxy:$('#aPxSel').value==='__manual'?$('#aProxy').value.trim():'',proxy_id:/^__manual$|^$/.test($('#aPxSel').value)?'':$('#aPxSel').value,profile:$('#aProfile').value,containerCode:$('#aCode').value.trim(),preset:$('#aTopic').value,daily_limit:+$('#aLimit').value||0,enabled:$('#aEn').checked};
-    if(!n.name)return toast('请填账号名',1);if(n.backend==='tkfarm'&&!n.profile)return toast(S.envs.length?'请选一个 tk-farm 环境':'tk-farm 里还没有环境：先打开桌面「TK Farm」添加环境，再回来选',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
+    if(!n.name)return toast('请填账号名',1);if(n.backend==='tkfarm'&&!n.profile)return toast(S.envs.length?'请选一个 tk-farm 环境':'tk-farm 里还没有环境：在「tk-farm 环境」下面选一条 IP，点「新建环境」',1);if(S.accounts.some((x,j)=>j!==i&&x.name===n.name))return toast('账号名重复了',1);
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
 

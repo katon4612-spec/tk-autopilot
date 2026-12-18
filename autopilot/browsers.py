@@ -76,7 +76,7 @@ def open_for_login(cfg, acc, url="https://www.tiktok.com/login"):
     """打开账号的环境窗口，让用户自己登录；关掉窗口结束"""
     b = acc.get("backend") or "local"
     if b == "tkfarm":
-        raise RuntimeError("tk-farm 环境请在 tk-farm 面板里打开窗口登录")
+        return tkfarm_open(cfg, acc)
 
     def go(ctx):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
@@ -130,6 +130,60 @@ def with_tkfarm(cfg, acc, fn):
     except SystemExit as e:
         raise RuntimeError(f"tk-farm 打开环境失败：{e}")
     return box.get("result")
+
+
+def _farm_run(cfg, args, **kw):
+    py, farm = farm_python(cfg), farm_dir(cfg)
+    if not py or not (farm / "tkfarm.py").exists():
+        raise RuntimeError("没找到 tk-farm：在「设置」里点「一键更新」会自动装上")
+    import os, subprocess
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    return subprocess.run([py, *args], cwd=str(farm), env=env, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", creationflags=core.NOWIN, **kw)
+
+
+def tkfarm_open(cfg, acc):
+    """用 tk-farm 打开账号绑定的环境窗口，用户自己登录，关掉窗口结束"""
+    prof = acc.get("profile") or ""
+    if not prof:
+        raise RuntimeError(f"账号 {acc['name']} 还没选 tk-farm 环境")
+    log(f"正在打开 tk-farm 环境 {prof}：窗口出来后自己登录 TikTok，登录好直接关掉窗口")
+    r = _farm_run(cfg, ["-u", "tkfarm.py", "open", prof])
+    out = (r.stdout or "") + (r.stderr or "")
+    for line in out.strip().splitlines()[-8:]:
+        log("  tk-farm: " + line)
+    if r.returncode not in (0, None):
+        raise RuntimeError(f"tk-farm 打开环境失败（退出码 {r.returncode}）")
+
+
+def tkfarm_add_env(cfg, proxy, country, note=""):
+    """在 tk-farm 里用一条代理新建环境（调用 tk-farm 自己的 add_many），返回新环境名"""
+    import json
+    country = (country or "XX").upper()[:4]
+    code = ("import json,sys,panel;print('@@'+json.dumps(panel.add_many(sys.argv[1],sys.argv[2]),ensure_ascii=False))")
+    r = _farm_run(cfg, ["-c", code, proxy, country], timeout=60)
+    line = next((x for x in (r.stdout or "").splitlines() if x.startswith("@@")), "")
+    if not line:
+        raise RuntimeError("tk-farm 新建环境失败：" + ((r.stderr or r.stdout or "").strip()[-200:]))
+    res = json.loads(line[2:])
+    if not res.get("added"):
+        import csv
+        try:
+            with open(farm_dir(cfg) / "profiles.csv", newline="", encoding="utf-8-sig") as f:
+                same = [r["name"] for r in csv.DictReader(f) if (r.get("proxy") or "").strip() == proxy.strip()]
+        except FileNotFoundError:
+            same = []
+        if same:                          # 这条线路已经有环境了，直接用它
+            return same[0]
+        raise RuntimeError("没有新建：" + "；".join(res.get("skipped") or ["原因不明"]))
+    name = res["added"][0]
+    if note:
+        rows = tkfarm_envs(cfg)
+        if any(e["name"] == name for e in rows):
+            code2 = ("import sys,tkfarm as t;rows=t.read_profiles();"
+                     "[r.update(note=sys.argv[2]) for r in rows if r['name']==sys.argv[1]];t.write_profiles(rows)")
+            _farm_run(cfg, ["-c", code2, name, note], timeout=30)
+    return name
 
 
 def tkfarm_envs(cfg):

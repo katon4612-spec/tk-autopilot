@@ -246,6 +246,19 @@ def proxy_api(path, body, c):
             raise ValueError("这些 IP 还有账号在用，先在账号里换掉：" + "；".join(busy))
         proxies.save([p for p in proxies.load() if p["id"] not in ids])
         return {"msg": "已删除"}
+    if path == "/api/tkfarm/add_env":
+        url, cc = (body.get("proxy") or "").strip(), body.get("country") or ""
+        if body.get("proxy_id"):
+            p = proxies.get(body["proxy_id"])
+            if not p:
+                raise ValueError("IP 库里没有这条")
+            url, cc = p["url"], cc or (p.get("check") or {}).get("cc") or ""
+        if not url:
+            raise ValueError("先选一条 IP 或填代理")
+        before = {e["name"] for e in browsers.tkfarm_envs(c)}
+        name = browsers.tkfarm_add_env(c, url, cc, (body.get("note") or "").strip())
+        return {"msg": (f"这条线路已经有环境 {name}，已选上" if name in before else f"已在 tk-farm 新建环境 {name}"),
+                "name": name, "envs": browsers.tkfarm_envs(c)}
     if path == "/api/proxies/check_front":
         r = proxies.check_front()
         if r.get("ok"):
@@ -258,7 +271,7 @@ def proxy_api(path, body, c):
 
 
 def api(path, body):
-    if path.startswith("/api/proxies"):
+    if path.startswith(("/api/proxies", "/api/tkfarm/")):
         return proxy_api(path, body, core.load_cfg(raw=True))
     if path.startswith("/api/topic"):
         return topic_api(path, body)
