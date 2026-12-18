@@ -84,6 +84,27 @@ def import_folders(d):
     return moved
 
 
+def delete(codes, cfg=None):
+    """把这些素材文件放进回收站，清掉分析缓存（标记保留：用过/不要的记录还在）。返回删掉的文件名"""
+    cfg = cfg or core.load_cfg()
+    want = {str(c) for c in codes}
+    files = [p for p in core.materials_dir(cfg).iterdir()
+             if p.is_file() and p.suffix.lower() in EXT and parse_name(p)[1] in want]
+    if not files:
+        return []
+    core.to_recycle_bin(files)
+    idx = core.read_json(index_file(), {})
+    for f in files:
+        idx.pop(f.name, None)
+        try:
+            (core.DATA / "thumbs" / f"m_{f.name}.jpg").unlink()
+        except OSError:
+            pass
+    core.write_json(index_file(), idx)
+    log(f"素材已删除（在回收站）：{len(files)} 个")
+    return [f.name for f in files]
+
+
 def scan(cfg=None):
     """列出素材文件夹里的所有视频（不分析）"""
     cfg = cfg or core.load_cfg()

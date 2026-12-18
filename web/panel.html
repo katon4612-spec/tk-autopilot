@@ -338,6 +338,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <button class="btn sm" data-mk="used">✔ 标为已用</button>
         <button class="btn sm danger" data-mk="bad">✖ 不要</button>
         <button class="btn sm" data-mk="">清除标记</button>
+        <button class="btn sm danger" id="mDel" title="把素材文件放进回收站">🗑 删除文件</button>
         <span class="sp"></span><button class="link" id="mSelNone">取消选择</button>
       </div>
       <div class="grid mgrid" id="mGrid"></div>
@@ -736,6 +737,9 @@ $('#mGrid').onclick=e=>{const v=e.target.closest('.v');if(!v||e.target.dataset.i
   if(e.target.dataset.play!==undefined){$('#viewer').innerHTML=`<video src="/mvideo?f=${encodeURIComponent(v.dataset.f)}" controls autoplay></video>`;$('#viewer').classList.add('on');return}
   const c=v.dataset.c;mSel.has(c)?mSel.delete(c):mSel.add(c);renderMats()};
 $('#mSelNone').onclick=()=>{mSel.clear();renderMats()};
+$('#mDel').onclick=async()=>{const n=mSel.size;if(!n)return;
+  if(!confirm(`删除选中的 ${n} 个素材文件？\n文件会放进 Windows 回收站，误删可以从回收站恢复。\n（只是不想用的话，点「✖ 不要」就行，不用删文件）`))return;
+  await post('/api/materials/delete',{codes:[...mSel]});mSel.clear();loadMats()};
 $('#mSelBar').addEventListener('click',async e=>{const b=e.target.closest('[data-mk]');if(!b)return;const mark=b.dataset.mk,body={codes:[...mSel],mark};
   if(mark==='used'){const u=prompt('用在哪条成片？（可不填）','');if(u===null)return;body.used_in=u}
   await post('/api/materials/mark',body,1);toast(mark?`已标为「${MK[mark]}」：${mSel.size} 条`:`已清除 ${mSel.size} 条的标记`);mSel.clear();loadMats()});

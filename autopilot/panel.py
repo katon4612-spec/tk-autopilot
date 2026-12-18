@@ -340,6 +340,11 @@ def api(path, body):
                 "credited": sum(1 for v in music.load_credits(c).values() if v.get("license") in music.NEED_CREDIT)}
     if path == "/api/materials":
         return {"items": materials.scan(c), "dir": str(core.materials_dir(c))}
+    if path == "/api/materials/delete":
+        gone = materials.delete(body.get("codes") or [], c)
+        if not gone:
+            raise ValueError("没找到要删的素材文件（可能已经删掉了）")
+        return {"msg": f"已删除 {len(gone)} 个素材（在回收站里，误删可以恢复；下载过的链接不会再重新下载）"}
     if path == "/api/materials/mark":
         materials.set_mark(body.get("codes") or [], body.get("mark") or "", body.get("used_in"))
         return {"msg": "已标记"}
