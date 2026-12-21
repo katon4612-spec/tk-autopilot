@@ -1015,10 +1015,10 @@ function renderIps(){
       <td class="sub">${esc(x.addr)}${x.warn?`<div style="color:#ad6800">⚠ ${esc(x.warn)}</div>`:''}</td>
       <td>${esc(c.ip||'')}</td><td>${esc([c.country,c.region,c.city].filter(Boolean).join(' · '))}${c.isp?`<div class="sub">${esc(c.isp)}</div>`:''}${c.ok===false?`<div class="sub" style="color:var(--bad)">${esc(c.error||'')}</div>`:''}${c.ok&&c.tiktok===false?`<div class="sub" style="color:var(--bad)">${esc(c.tiktok_err||'TikTok 打不开')}</div>`:''}</td>
       <td>${st}${c.via_front?`<div><span class="chip" title="${esc(c.note||'经前置中转')}">经前置</span></div>`:''}</td>
-      <td>${x.used_by.length?esc(x.used_by.join('、'))+(x.used_by.length>1?' <span style="color:#ad6800" title="同一条线路给多个账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'}</td>
+      <td>${(()=>{const u=[...x.used_by,...(x.windows||[])];return u.length?esc(u.join('、'))+(u.length>1?' <span style="color:#ad6800" title="同一条线路给多个窗口/账号用，平台可能把它们关联到一起">⚠ 共用</span>':''):'<span class="sub">没人用</span>'})()}</td>
       <td class="op"><button class="link" data-ip="check">检测</button><button class="link" data-ip="edit">编辑</button><button class="link red" data-ip="del">删除</button></td></tr>`}).join('')
     ||'<tr><td colspan="7"><div class="empty">IP 库是空的<br><button class="btn pri" onclick="ipAddDlg()">＋ 批量添加</button></div></td></tr>';
-  const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length).length} 条`}
+  const ok=IPS.filter(x=>x.check&&x.check.ok).length;$('#ipFoot').textContent=`共 ${IPS.length} 条，检测能用 ${ok} 条，已分配 ${IPS.filter(x=>x.used_by.length||(x.windows||[]).length).length} 条`}
 function ipAddDlg(){openDrawer('批量添加 IP',`
   <div class="fi"><label>代理（一行一条）</label><textarea class="f" id="ipText" rows="10" style="width:100%" placeholder="http://用户名:密码@1.2.3.4:8000\nsocks5://5.6.7.8:1080\n1.2.3.4:8000:用户名:密码\nvless://…　hy2://…　vmess://…　trojan://…　ss://…　tuic://…\n美国01 http://1.2.3.4:8000　← 前面可以加名称，空格隔开"></textarea>
     <div class="help">支持 http / socks5；没写协议的（如 IP:端口:用户名:密码）按下面选的协议处理。也支持节点分享链接（vless / vmess / trojan / ss / hysteria2(hy2) / tuic），软件会用 sing-box 内核在本机转一下，第一次用会自动下载内核（约 15MB）。带密码的 socks5 也能用（会经本机内核转一下）。直连不通的线路可以在「设置」→「前置中转」里配一个前置。重复的会自动跳过。</div></div>

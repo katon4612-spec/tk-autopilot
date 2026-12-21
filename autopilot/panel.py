@@ -218,8 +218,16 @@ def proxy_api(path, body, c):
     from . import proxies
     if path == "/api/proxies":
         use = proxies.usage(c)
+        win = {}          # tk-farm 窗口（环境）用的线路：环境名（账号名）
+        try:
+            who = {a.get("profile"): a["name"] for a in c.get("accounts", []) if a.get("backend") == "tkfarm" and a.get("profile")}
+            for e in browsers.tkfarm_envs(c):
+                if e.get("ip_id"):
+                    win.setdefault(e["ip_id"], []).append(e["name"] + (f"（{who[e['name']]}）" if e["name"] in who else ""))
+        except Exception:
+            pass
         return {"items": [{"id": p["id"], "name": p.get("name", ""), "addr": proxies.mask(p["url"]), "note": p.get("note", ""),
-                           "check": p.get("check") or {}, "used_by": use.get(p["id"], []), "warn": proxies.warnings(p["url"])}
+                           "check": p.get("check") or {}, "used_by": use.get(p["id"], []), "windows": win.get(p["id"], []), "warn": proxies.warnings(p["url"])}
                           for p in proxies.load()]}
     if path == "/api/proxies/add":
         r = proxies.add_lines(body.get("text", ""), body.get("scheme") or "auto")

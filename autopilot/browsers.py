@@ -256,7 +256,7 @@ def tkfarm_envs(cfg):
             hit = next((x for x in lib if x.get("url") == px or (hp and _host_port(x.get("url") or "") == hp)), None)
             if hit:      # IP 库里有这条线路：带上名字和检测到的出口 IP
                 ck = hit.get("check") or {}
-                e.update(ip_name=hit.get("name") or "", ip=ck.get("ip") or "", ip_country=ck.get("country") or "")
+                e.update(ip_id=hit.get("id") or "", ip_name=hit.get("name") or "", ip=ck.get("ip") or "", ip_country=ck.get("country") or "")
         out.append(e)
     return out
 
