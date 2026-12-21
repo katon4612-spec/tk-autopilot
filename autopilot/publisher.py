@@ -715,6 +715,22 @@ def cmd_check(name):
             log(f"{acc['name']}：检查失败：{e}")
 
 
+def cmd_check_all():
+    """所有账号依次检查登录、同步作品数据（一个一个开窗口，不会同时开）"""
+    cfg = load_cfg()
+    accs = [a for a in cfg["accounts"] if not (a.get("backend") == "tkfarm" and not a.get("profile"))]
+    log(f"同步全部账号：共 {len(accs)} 个")
+    for k, acc in enumerate(accs, 1):
+        log(f"—— [{k}/{len(accs)}] {acc['name']} ——")
+        try:
+            cmd_check(acc["name"])
+        except BaseException as e:            # 一个账号出错不影响后面的
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            log(f"{acc['name']}：同步失败：{e}")
+    log("全部账号同步完成")
+
+
 def cmd_run(live=False, account=None, item=None):
     cfg = load_cfg()
     q = load_queue()

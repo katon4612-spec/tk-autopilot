@@ -31,7 +31,7 @@ Python：用仓库里的 `.venv\Scripts\python.exe`（Windows）。在仓库根�
 | `variants VIDEO [-n N] [--intro 秒] [--queue] [--per-account 1]` | 配乐裂变：一条成片换上 data/music/变体 里的每首音乐，各生成一个版本；`--queue` 按账号轮流入队，每个账号默认最多 1 条同画面版本（同画面多发易被判重复内容，不要随意调高） |
 | `variants VIDEO --beat [--seconds 15] [--pace fast/mid/slow] [--order random/time]` | 卡点重剪：每首歌检测节拍（beats.py），按节拍把成片切成镜头重新拼成指定秒数，每首歌切点/片段/顺序都不同；方案写在 data/plans/<成片>_卡点NN.json。每日流水线用它：设置 `variants.mode = "beat"` |
 | `queue FILE... --account A --caption "..." --pin "..."` | 加入发布队列 |
-| `check ACCOUNT` | 检查账号登录、同步作品数据、补发置顶评论 |
+| `check ACCOUNT` / `check --all` | 检查账号登录、同步作品数据、补发置顶评论（--all 所有账号依次同步） |
 | `publish [--live] [--account A] [--item ID]` | 发布；**不加 --live 只演练**（停在发布按钮前） |
 | `topics` / `new-topic NAME --from piglet --title 名称` | 列出题材 / 从已有题材复制一个新题材（再改 data/presets/NAME.json） |
 | `daily [--steps collect,download,...]` | 跑一遍每日流水线（步骤：collect, download, analyze, make, variants, queue, publish）。`variants` 步骤：每条新成片按启用账号数 × `variants.per_account` 生成配乐版本（原曲版算一个），没用过的歌不够时按 `music_fetch.keywords` 自动下载，用过的歌记在 data/music_used.json |

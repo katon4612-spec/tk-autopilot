@@ -88,8 +88,9 @@ def main(argv=None):
     p.add_argument("--caption", default="")
     p.add_argument("--pin", default="")
 
-    p = sub.add_parser("check", help="检查账号登录并同步作品数据")
-    p.add_argument("account")
+    p = sub.add_parser("check", help="检查账号登录并同步作品数据（--all = 所有账号依次同步）")
+    p.add_argument("account", nargs="?")
+    p.add_argument("--all", action="store_true", help="所有账号（没绑环境的跳过）")
 
     p = sub.add_parser("publish", help="发布队列：默认演练，加 --live 才正式发")
     p.add_argument("--live", action="store_true")
@@ -197,7 +198,12 @@ def main(argv=None):
         print(f"加入队列 {publisher.add_to_queue(a.files, a.account, a.caption, a.pin)} 条")
     elif a.cmd == "check":
         from . import publisher
-        publisher.cmd_check(a.account)
+        if a.all:
+            publisher.cmd_check_all()
+        elif a.account:
+            publisher.cmd_check(a.account)
+        else:
+            sys.exit("要写账号名，或者加 --all")
     elif a.cmd == "publish":
         from . import publisher
         publisher.cmd_run(a.live, a.account, a.item)

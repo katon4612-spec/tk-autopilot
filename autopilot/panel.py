@@ -23,7 +23,11 @@ def safe_name(f):
 def py_for(args, cfg):
     """发布/检查 tk-farm 账号要用 tk-farm 的 Python"""
     if args[0] in ("publish", "check", "daily"):
-        names = {args[1]} if args[0] == "check" and len(args) > 1 else None
+        names = {args[1]} if args[0] == "check" and len(args) > 1 and args[1] != "--all" else None
+        if args[0] == "check" and "--all" in args:      # 全部账号：有一个用 tk-farm 就用 tk-farm 的 Python
+            if any(a.get("backend") == "tkfarm" for a in cfg.get("accounts", [])):
+                return browsers.farm_python(cfg) or sys.executable
+            return sys.executable
         for a in cfg.get("accounts", []):
             if a.get("backend") == "tkfarm" and (names is None and a.get("enabled") or names and a["name"] in names):
                 return browsers.farm_python(cfg) or sys.executable
@@ -467,6 +471,8 @@ def api(path, body):
             args.append("--live")
         return {"msg": spawn(args, ("正式发布" if body.get("live") else "演练") + (f" 第 {body['item']} 条" if body.get("item") else " 全部账号"))}
     if path == "/api/check":
+        if body.get("all"):
+            return {"msg": spawn(["check", "--all"], "同步全部账号数据")}
         return {"msg": spawn(["check", body["name"]], f"检查 {body['name']} 登录")}
     if path == "/api/stop":
         info = core.running_info()

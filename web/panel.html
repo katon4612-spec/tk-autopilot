@@ -455,6 +455,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <div class="seg" id="stAcc"></div>
         <span class="sub" id="stSynced"></span><span class="sp"></span>
         <button class="btn line" id="stSync">↻ 同步最新数据</button>
+        <button class="btn pri" id="stSyncAll" title="所有账号一个一个打开窗口同步，账号多的话要等一阵">↻ 同步全部账号</button>
       </div>
       <div class="kpis st-kpis" id="stKpis"></div>
     </div>
@@ -808,6 +809,8 @@ function drawChart(pts){const box=$('#stChart');
 $('#stAcc').addEventListener('click',e=>{const a=e.target.closest('a');if(a){ST.acc=a.dataset.a;renderStats()}});
 $('#stMetric').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;ST.metric=a.dataset.m;$$('#stMetric a').forEach(x=>x.classList.toggle('on',x===a));renderStats()});
 $('#stHead').addEventListener('click',e=>{const s=e.target.closest('th')?.dataset.s;if(!s)return;ST.desc=ST.sort===s?!ST.desc:true;ST.sort=s;renderStats()});
+$('#stSyncAll').onclick=async()=>{if(busy())return toast('有任务在运行，等它结束',1);if(!confirm(`依次同步全部 ${S.accounts.length} 个账号的数据？\n每个账号会打开一下窗口，同步完自动关，整个过程大约每个号 1 分钟。`))return;
+  await post('/api/check',{all:1});toast('开始同步全部账号，进度看「运行日志」');refresh()};
 $('#stSync').onclick=async()=>{const a=S.accounts.find(x=>x.name===ST.acc);if(!a)return toast('先选账号',1);await post('/api/check',{name:a.name});toast('开始同步，完成后这页会自动更新');refresh()};
 function pxShow(p){if(!p)return '';const m=String(p).match(/^(\w+):\/\/(?:[^@]*@)?([^/]+)/);if(m)return m[1]+'://'+m[2];const s=String(p).split(':');return s[0]+':'+(s[1]||'')}
 function renderAccs(){
