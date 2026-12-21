@@ -612,7 +612,7 @@ function renderVideos(){
   const hide=$('#hideQueued').checked,kw=$('#vSearch').value.trim().toLowerCase();
   const list=V.filter(v=>(!hide||!v.queued)&&(!kw||v.file.toLowerCase().includes(kw)));
   $('#vGrid').innerHTML=list.map(v=>`<div class="v ${vSel.has(v.file)?'sel':''}" data-f="${esc(v.file)}">
-    <span class="cb">${vSel.has(v.file)?'✓':''}</span>${v.status?`<span class="badge tag s-${v.status}">${STATUS[v.status]}</span>`:''}
+    <span class="cb">${vSel.has(v.file)?'✓':''}</span>${v.status?`<span class="badge tag s-${v.status}" title="${esc(v.account?'账号 '+v.account+(v.env?' · 窗口 '+v.env:''):'')}">${STATUS[v.status]}${v.account?' · '+esc(v.account):''}</span>`:''}
     <img loading="lazy" src="/thumb?f=${encodeURIComponent(v.file)}"><span class="play" data-play title="预览">▶</span>
     <div class="n"><div title="${esc(v.file)}">${esc(v.file.replace(/\.(mp4|mov)$/i,''))}</div><span class="sub">${v.mtime} · ${(v.size/1048576).toFixed(1)}MB</span>${v.sheet?' <button class="link" data-sheet>分镜</button>':''}</div></div>`).join('')||'<div class="empty" style="grid-column:1/-1">没有符合条件的视频</div>';
   {const q=V.filter(v=>v.queued).length,hidden=V.length-list.length;

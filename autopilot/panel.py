@@ -69,11 +69,14 @@ def out_videos(cfg):
 def list_videos(cfg):
     q = publisher.load_queue()
     queued = {it["file"]: it["status"] for it in q}
+    owner = {it["file"]: it.get("account") or "" for it in q}
+    env = {a["name"]: a.get("profile") or "" for a in cfg.get("accounts", [])}
     out = []
     for p in sorted(out_videos(cfg), key=lambda p: p.stat().st_mtime, reverse=True):
         st = p.stat()
         out.append({"file": p.name, "size": st.st_size, "mtime": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
                     "queued": p.name in queued, "status": queued.get(p.name),
+                    "account": owner.get(p.name, ""), "env": env.get(owner.get(p.name, ""), ""),
                     "sheet": (editor.PLANS / f"{p.stem}.jpg").exists()})
     return out
 
