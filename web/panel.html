@@ -548,7 +548,7 @@ function renderQueue(){
     <td class="sub">${it._n}</td>
     <td><div class="vcell"><img class="thumb" loading="lazy" src="/thumb?f=${encodeURIComponent(it.file)}" data-play="${esc(it.file)}"><div><div class="vname">${esc(it.file.replace(/^TK爆款_小猪_/,'').replace(/\.(mp4|mov)$/i,''))}</div><div class="sub">${esc(it.file)}</div></div></div></td>
     <td><span class="chip">${esc(it.account)}</span></td>
-    <td><div class="cap ${it.caption?'':'nocap'}">${it.caption?esc(it.caption):'还没写文案'}</div>${it.last_error&&it.status!=='posted'?`<div class="errline">⚠ ${esc(it.last_error)}</div>`:''}</td>
+    <td><div class="cap ${it.caption?'':'nocap'}">${it.caption?esc(it.caption):'还没写文案'}</div>${it.last_error&&it.status!=='posted'?`<div class="errline" title="${esc(it.last_error)}">⚠ ${esc(shortErr(it.last_error))}</div>`:''}</td>
     <td><span class="tag s-${it.status}">${STATUS[it.status]||it.status}</span>${postInfo(it)}</td>
     <td class="sub">${fmt(it.posted_at)||'—'}</td>
     <td class="op"><button class="link" data-a="edit">编辑</button><button class="link" data-a="dry" ${busy()?'disabled':''}>演练</button><button class="link" data-a="live" ${busy()||it.status==='posted'?'disabled':''}>发布</button>${it.last_shot?'<button class="link" data-a="shot">截图</button>':''}
@@ -662,6 +662,7 @@ $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=awai
     if($('#vrQ').checked)args.push('--queue');closeDrawer();vSel.clear();renderVideos();await task(args,`配乐裂变 ${f} × ${n}`)}};
 $('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
 
+function shortErr(m){m=String(m||'').split('Call log:')[0].trim();return m.length>160?m.slice(0,160)+'…':m}
 function runway(a){const left=S.queue.filter(i=>i.account===a.name&&(i.status==='pending'||i.status==='dry-ok')).length,
   days=Math.floor(left/Math.max(a.daily_limit||1,1)),warn=a.enabled&&days<3;
   return `<span style="${warn?'color:#d97706;font-weight:500':''}">${left} 条 · 约 ${days} 天</span>${warn?'<div class="sub" style="color:#d97706">快没视频了</div>':''}`}

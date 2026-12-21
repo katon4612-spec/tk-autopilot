@@ -99,6 +99,19 @@ def _dismiss_in(box):
     return None
 
 
+def friendly_error(e):
+    """队列里只留一句看得懂的原因（完整的 Playwright 调用记录在日志里）"""
+    msg = str(e).split("Call log:")[0].strip()
+    full = str(e)
+    if "intercepts pointer events" in full:
+        return "页面上的弹窗挡住了按钮（" + msg[:80] + "）。更新到最新版会自动关掉弹窗，然后点「发布」重试"
+    if "has been closed" in full:
+        return "发布中途浏览器窗口被关掉了（手动关了或被安全软件关了）。点「发布」重试，发布时别关那个窗口"
+    if "Timeout" in full:
+        return "等页面超时了（" + msg[:80] + "），可能网络慢或页面改版。点「发布」重试，还不行就截运行日志发给开发者"
+    return msg[:300]
+
+
 def dismiss_popups(page, rounds=6):
     """关掉 TikTok Studio 的提示弹窗（新功能介绍、内容检查提示等）。只点「知道了/暂不/取消/关闭」这类不改设置的按钮。
     同时会有好几个弹窗叠着（比如「開啟自動內容檢查？」和「已新增編輯功能」），一个个关。"""
@@ -542,7 +555,7 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                     log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
             except Exception as e:
                 it["status"] = "failed"
-                it["last_error"] = str(e)
+                it["last_error"] = friendly_error(e)
                 log(f"{acc['name']}：失败 {it['file']}：{e}")
                 with open(LOGS / f"{today()}.log", "a", encoding="utf-8") as f:
                     f.write(traceback.format_exc() + "\n")
