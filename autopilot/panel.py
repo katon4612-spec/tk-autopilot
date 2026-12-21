@@ -214,6 +214,33 @@ def music_api(path, body, c):
     raise ValueError("未知接口")
 
 
+def spread_to_accounts(c, files):
+    """选中的成片平均分给账号：只分给启用的、绑定当前题材的账号（没有就用全部启用的），
+    每条给当前待发最少的那个账号，文案按各账号的语言自动配"""
+    from . import pipeline
+    en = [a for a in c["accounts"] if a.get("enabled")] or list(c["accounts"])
+    if not en:
+        raise ValueError("先在「账号管理」里新建账号")
+    t = core.active_topic()
+    accs = [a for a in en if core.account_topic(c, a) == t] or en
+    q = publisher.load_queue()
+    have = {it["file"] for it in q}
+    load = {a["name"]: sum(1 for it in q if it.get("account") == a["name"] and it.get("status") in ("pending", "dry-ok", "failed"))
+            for a in accs}
+    got, skip = {}, 0
+    for f in files:
+        if f in have:
+            skip += 1
+            continue
+        name = min(accs, key=lambda a: load[a["name"]])["name"]       # 待发最少的账号（一样多就按列表顺序）
+        cap, pin = pipeline.caption_for_account(c, name, load[name])
+        if publisher.add_to_queue([f], name, cap, pin):
+            load[name] += 1
+            got[name] = got.get(name, 0) + 1
+    msg = f"已平均分给 {len(got)} 个账号：" + "、".join(f"{k} {v} 条" for k, v in got.items()) if got else "没有新加入的"
+    return msg + (f"（{skip} 条已在队列里，跳过）" if skip else "")
+
+
 def proxy_api(path, body, c):
     from . import proxies
     if path == "/api/proxies":
@@ -385,6 +412,8 @@ def api(path, body):
         return {"msg": scheduler.set_daily(body.get("time", ""), bool(body.get("enabled")))}
     if path == "/api/queue/add":
         files = [safe_name(f) for f in body.get("files", [])]
+        if body.get("account") == "__spread__":
+            return {"msg": spread_to_accounts(c, files)}
         acc = body.get("account") or (c["accounts"][0]["name"] if c["accounts"] else "")
         if not acc:
             raise ValueError("先在「账号管理」里新建账号")

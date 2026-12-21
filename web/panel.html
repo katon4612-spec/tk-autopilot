@@ -529,7 +529,7 @@ async function refresh(){
 }
 function fillAccSelects(){
   const qa=$('#qAcc').value;$('#qAcc').innerHTML='<option value="">全部账号</option>'+S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');$('#qAcc').value=qa;
-  const aa=$('#addAcc').value;$('#addAcc').innerHTML=S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');if(aa)$('#addAcc').value=aa}
+  const aa=$('#addAcc').value;$('#addAcc').innerHTML=(S.accounts.length>1?'<option value="__spread__">⚖ 平均分给所有账号</option>':'')+S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');if(aa)$('#addAcc').value=aa}
 
 function qFiltered(){const acc=$('#qAcc').value,st=$('#qStatus').value,kw=$('#qSearch').value.trim().toLowerCase();
   return S.queue.map((it,i)=>({...it,_n:i+1})).filter(it=>(!acc||it.account===acc)&&(st===''||(st==='todo'?it.status!=='posted':it.status===st))&&(!kw||(it.file+it.caption).toLowerCase().includes(kw)))}
@@ -662,7 +662,9 @@ $('#varBtn').onclick=async()=>{const f=[...vSel][0];if(!f)return;const info=awai
     if(document.querySelector('[name=vrMode]:checked').value==='beat'){const sec=$('#vrSec').value==='c'?(+$('#vrSecC').value||15):+$('#vrSec').value;
       args.push('--beat','--seconds',String(sec),'--pace',$('#vrPace').value,'--order',$('#vrOrder').value)}
     if($('#vrQ').checked)args.push('--queue');closeDrawer();vSel.clear();renderVideos();await task(args,`配乐裂变 ${f} × ${n}`)}};
-$('#addBtn').onclick=async()=>{await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
+$('#addBtn').onclick=async()=>{const sp=$('#addAcc').value==='__spread__';
+  if(sp&&!confirm(`把选中的 ${vSel.size} 条平均分给启用的账号？\n每条给当前待发最少的账号，文案按各账号的语言自动配。`))return;
+  await post('/api/queue/add',{files:[...vSel],account:$('#addAcc').value});vSel.clear();await loadVideos();refresh()};
 
 function shortErr(m){m=String(m||'').split('Call log:')[0].trim();return m.length>160?m.slice(0,160)+'…':m}
 function runway(a){const left=S.queue.filter(i=>i.account===a.name&&(i.status==='pending'||i.status==='dry-ok')).length,
