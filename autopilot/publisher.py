@@ -271,7 +271,7 @@ def set_schedule(page, hhmm, day_offset=0):
     # 日期
     dcb = page.get_by_label("Select date").first
     if not dcb.count():
-        raise RuntimeError("TikTok 定时发布目前只支持英文界面：把这个账号的 TikTok 语言改成 English，或者在「定时」页关掉「TikTok 定时」")
+        raise NoRetry("TikTok 定时发布目前只支持英文界面：把这个账号的 TikTok 语言改成 English，或者在「定时」页关掉「TikTok 定时」")
     dcb.click()
     page.wait_for_timeout(800)
     pop = page.locator(f'[id="{dcb.get_attribute("aria-controls")}"]')
@@ -550,16 +550,20 @@ def wait_post_ready(page, minutes=20, stall_minutes=5, retries=3):
     raise RuntimeError(f"等了 {minutes} 分钟视频还没传完：线路太慢，换个快点的 IP 再发")
 
 
+class NoRetry(RuntimeError):
+    """重试也没用（或者重试可能发重复）的失败：没文案、没登录、已经点过发布按钮…"""
+
+
 def publish_one(cfg, ctx, item, live, slot=0):
     video = core.output_dir(cfg) / item["file"]
     if not video.exists():
-        raise RuntimeError(f"找不到视频文件：{video.name}")
+        raise NoRetry(f"找不到视频文件：{video.name}")
     if not (item.get("caption") or "").strip():
-        raise RuntimeError("这条还没写文案")
+        raise NoRetry("这条还没写文案")
     page, ok = open_upload(ctx)
     if not ok:
         item["last_shot"] = shot(page, "not_logged_in")
-        raise RuntimeError("上传页没打开：这个环境里 TikTok 多半没登录")
+        raise NoRetry("上传页没打开：这个环境里 TikTok 多半没登录")
     discard_draft(page)
     page.set_input_files('input[type="file"]', str(video))
     log(f"  已选择视频 {video.name}，上传中…")
@@ -577,6 +581,10 @@ def publish_one(cfg, ctx, item, live, slot=0):
         dismiss_popups(page)
     except Exception:
         item["last_shot"] = shot(page, "error")
+        try:
+            page.close()          # 关掉卡住的页面，重试时开新的
+        except Exception:
+            pass
         raise
     item["last_shot"] = shot(page, "ready")
     if not live:
@@ -597,7 +605,7 @@ def publish_one(cfg, ctx, item, live, slot=0):
             return "posted"
         page.wait_for_timeout(3000)
     item["last_shot"] = shot(page, "post_unknown")
-    raise RuntimeError("点了发布，但没等到发布成功的页面，请到 TikTok 上确认这条有没有发出去")
+    raise NoRetry("点了发布，但没等到发布成功的页面，请到 TikTok 上确认这条有没有发出去（为免发重复，不自动重发）")
 
 
 alert = core.alert
@@ -617,24 +625,44 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                 sync_account(ctx.new_page(), acc)
             except Exception as e:
                 alert(acc["name"], f"同步失败：{str(e).splitlines()[0][:150]}", toast=auto)
+        tries = 1 + max(int(cfg.get("publish_retries", 2)), 0)      # 失败了在同一个窗口里换新页面再试
         for slot, it in enumerate(items):
-            log(f"{acc['name']}：{'发布' if live else '演练'} {it['file']}")
-            it["last_run"] = now().isoformat(timespec="seconds")
-            try:
-                res = publish_one(cfg, ctx, it, live, slot)
-                it["status"] = res
-                it["last_error"] = ""
-                if res == "posted":
-                    it["posted_at"] = now().isoformat(timespec="seconds")
-                    log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
-            except Exception as e:
-                it["status"] = "failed"
-                it["last_error"] = friendly_error(e)
-                log(f"{acc['name']}：失败 {it['file']}：{e}")
-                with open(LOGS / f"{today()}.log", "a", encoding="utf-8") as f:
-                    f.write(traceback.format_exc() + "\n")
-                if live:
-                    alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto, item=it.get("id"))
+            for attempt in range(1, tries + 1):
+                log(f"{acc['name']}：{'发布' if live else '演练'} {it['file']}" + (f"（第 {attempt} 次）" if attempt > 1 else ""))
+                it["last_run"] = now().isoformat(timespec="seconds")
+                try:
+                    res = publish_one(cfg, ctx, it, live, slot)
+                    it["status"] = res
+                    it["last_error"] = ""
+                    it.pop("fails", None)
+                    if res == "posted":
+                        it["posted_at"] = now().isoformat(timespec="seconds")
+                        log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
+                    break
+                except Exception as e:
+                    with open(LOGS / f"{today()}.log", "a", encoding="utf-8") as f:
+                        f.write(traceback.format_exc() + "\n")
+                    closed = "has been closed" in str(e)
+                    last = attempt >= tries or isinstance(e, NoRetry) or closed
+                    if not last:
+                        log(f"{acc['name']}：第 {attempt} 次没成功（{friendly_error(e)[:80]}），30 秒后自动重发")
+                        save_item(it)
+                        time.sleep(30)
+                        continue
+                    it["status"] = "failed"
+                    it["last_error"] = friendly_error(e)
+                    it["fails"] = int(it.get("fails") or 0) + 1
+                    if isinstance(e, NoRetry):
+                        it["no_retry"] = True
+                    else:
+                        it.pop("no_retry", None)
+                    log(f"{acc['name']}：失败 {it['file']}：{e}")
+                    if live:
+                        alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto, item=it.get("id"))
+                    if closed:
+                        save_item(it)
+                        return          # 浏览器被关了，这个账号后面的也发不了
+                    break
             save_item(it)
             time.sleep(15)
         if live and any(it.get("status") == "posted" for it in items):
@@ -702,7 +730,11 @@ def cmd_run(live=False, account=None, item=None):
         accs = [find_acc(cfg, account)] if account else [x for x in cfg["accounts"] if x.get("enabled")]
         for acc in accs:
             room = (acc.get("daily_limit", 1) - posted_today(q, acc["name"])) if live else 1
-            items = [it for it in q if it.get("account") == acc["name"] and it["status"] in ("pending", "dry-ok")][:max(room, 0)]
+            # 失败过的（不是「没文案/没登录/点过发布」这类）每天自动再试，最多 retry_days 天
+            again = int(cfg.get("publish_retry_days", 3))
+            items = [it for it in q if it.get("account") == acc["name"] and (
+                it["status"] in ("pending", "dry-ok") or
+                (live and it["status"] == "failed" and not it.get("no_retry") and int(it.get("fails") or 0) < again))][:max(room, 0)]
             if not items:
                 log(f"{acc['name']}：今天没有要{'发' if live else '演练'}的（队列空或到了每日上限）")
                 if not live:
