@@ -670,8 +670,20 @@ function renderAlerts(){const a=(S.alerts||[]).slice().reverse(),box=$('#alerts'
   if(!a.length){box.style.display='none';return}
   box.style.display='';box.innerHTML=a.slice(0,5).map(x=>`<div class="alert ${x.level==='warn'?'':'err'}" style="display:flex;gap:10px;align-items:center;margin-bottom:6px;${x.level==='warn'?'background:#fff7e6;color:#ad6800;border-color:#ffd591':''}">
     <span style="flex:1">${x.level==='warn'?'⚠':'✖'} <b>${esc(x.account)}</b>：${esc(x.msg)} <span class="sub">${fmt(x.at)}</span></span>
-    <button class="link" data-al="${x.id}">知道了</button></div>`).join('')+(a.length>1?`<div style="text-align:right"><button class="link" data-al="*">全部清除（${a.length}）</button></div>`:'')}
-$('#alerts').addEventListener('click',async e=>{const id=e.target.dataset.al;if(!id)return;await post('/api/alerts/clear',{ids:id==='*'?[]:S.alerts.filter(x=>x.id!==id).map(x=>x.id)},1);refresh()});
+    ${alertAct(x)}<button class="link" data-al="${x.id}">知道了</button></div>`).join('')+(a.length>1?`<div style="text-align:right"><button class="link" data-al="*">全部清除（${a.length}）</button></div>`:'')}
+function alertItem(x){if(!/发布失败/.test(x.msg||''))return null;
+  return S.queue.find(i=>i.id===x.item)||S.queue.find(i=>i.account===x.account&&(x.msg||'').includes(i.file))||null}
+function alertAct(x){
+  if(/队列里只剩/.test(x.msg||''))return `<button class="btn sm" data-algo="lib">去成片库补视频</button>`;
+  if(!/发布失败/.test(x.msg||''))return '';
+  const q=alertItem(x);
+  if(!q)return '<span class="sub">（这条已不在队列）</span>';
+  if(q.status==='posted')return '<span class="tag s-posted">✔ 已重新发布成功</span>';
+  if(q.last_run&&x.at&&q.last_run>x.at&&q.status!=='failed')return `<span class="sub">已重试：${esc(STATUS[q.status]||q.status||'')}</span>`;
+  return `<button class="btn sm pri" data-alre="${esc(q.id)}" ${busy()?'disabled title="有任务在运行，等它结束"':''}>重新发布</button>`}
+$('#alerts').addEventListener('click',async e=>{const g=e.target.dataset.algo;if(g)return go(g);
+  const re=e.target.dataset.alre;if(re){const q=S.queue.find(i=>i.id===re);if(q)await runItems([q],true);return}
+  const id=e.target.dataset.al;if(!id)return;await post('/api/alerts/clear',{ids:id==='*'?[]:S.alerts.filter(x=>x.id!==id).map(x=>x.id)},1);refresh()});
 // ---------------- 素材库 ----------------
 let M=[],mSel=new Set(),mShow=60,mF={mark:''};
 const MK={good:'⭐ 候选',used:'✔ 已用',bad:'✖ 不要'};

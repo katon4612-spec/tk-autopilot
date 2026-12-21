@@ -581,7 +581,7 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                 with open(LOGS / f"{today()}.log", "a", encoding="utf-8") as f:
                     f.write(traceback.format_exc() + "\n")
                 if live:
-                    alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto)
+                    alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto, item=it.get("id"))
             save_item(it)
             time.sleep(15)
         if live and any(it.get("status") == "posted" for it in items):

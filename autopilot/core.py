@@ -312,10 +312,12 @@ def notify(title, text):
         log(f"  通知没弹出来：{e}")
 
 
-def alert(source, msg, level="err", toast=True):
+def alert(source, msg, level="err", toast=True, item=None):
     a = read_json(ALERTS, [])
-    a.append({"id": uuid.uuid4().hex[:8], "at": now().isoformat(timespec="seconds"), "account": source,
-              "msg": msg, "level": level})
+    e = {"id": uuid.uuid4().hex[:8], "at": now().isoformat(timespec="seconds"), "account": source, "msg": msg, "level": level}
+    if item:
+        e["item"] = item          # 发布队列里的哪一条，面板上可以「重新发布」
+    a.append(e)
     write_json(ALERTS, a[-30:])
     log(f"[提醒] {source}：{msg}")
     if toast:
