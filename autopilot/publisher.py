@@ -74,42 +74,92 @@ def click_button(page, names):
     return None
 
 
-DISMISS = ["Got it", "Skip", "跳过", "Done", "完成", "知道了", "我知道了", "OK", "好", "Not now", "暂时不", "以后再说", "Cancel", "取消", "Close", "关闭"]
+# 只点不改设置的按钮（简体 / 繁体 / 英文）。内容检查弹窗点「取消」：不替用户开启或改设置
+DISMISS = ["Got it", "Skip", "Done", "OK", "Not now", "Cancel", "Close", "Maybe later",
+           "知道了", "我知道了", "跳过", "略過", "完成", "好", "暂时不", "暫時不要", "以后再说", "以後再說", "稍后", "稍後",
+           "取消", "关闭", "關閉"]
+POPUPS = ('[data-floating-ui-portal], div[role="dialog"], div[role="alertdialog"], .react-joyride__tooltip')
+CLOSE_ICONS = ('[aria-label="Close"], [aria-label="close"], [aria-label="關閉"], [aria-label="关闭"], '
+               'button[class*="close" i], div[class*="close" i][role="button"]')
 
 
-def dismiss_popups(page, rounds=4):
-    """关掉 TikTok Studio 的提示弹窗 (新功能介绍、内容检查提示等)。只点「知道了/暂不/取消/关闭」这类不改设置的按钮"""
-    for _ in range(rounds):
-        modal = page.locator('div.TUXModal-overlay[data-transition-status="open"], div[role="dialog"], '
-                             '.react-joyride__tooltip, div[role="alertdialog"]')
-        try:
-            if not modal.count() or not modal.first.is_visible():
-                if page.locator('.react-joyride__overlay').count():
-                    page.keyboard.press("Escape")
-                    page.wait_for_timeout(800)
-                    if page.locator('.react-joyride__overlay').count():
-                        page.locator('.react-joyride__overlay').first.click(timeout=3000, force=True)
-                    log("  关掉新功能引导")
-                    continue
-                return
-            text = " ".join(modal.first.inner_text(timeout=2000).split())[:160]
-        except Exception:
-            return
-        hit = None
-        for t in DISMISS:
-            btn = modal.first.get_by_role("button", name=t, exact=True)
+def _dismiss_in(box):
+    """在一个弹窗里找「知道了/取消/关闭」这类按钮点掉，返回点了哪个"""
+    for t in DISMISS:
+        for loc in (box.get_by_role("button", name=t, exact=True), box.get_by_text(t, exact=True)):
             try:
-                if btn.count() and btn.first.is_visible():
-                    btn.first.click(timeout=3000)
-                    hit = t
-                    break
+                n = min(loc.count(), 3)
+                for k in range(n):
+                    el = loc.nth(k)
+                    if el.is_visible():
+                        el.click(timeout=3000)
+                        return t
             except Exception:
                 pass
+    return None
+
+
+def dismiss_popups(page, rounds=6):
+    """关掉 TikTok Studio 的提示弹窗（新功能介绍、内容检查提示等）。只点「知道了/暂不/取消/关闭」这类不改设置的按钮。
+    同时会有好几个弹窗叠着（比如「開啟自動內容檢查？」和「已新增編輯功能」），一个个关。"""
+    last = None
+    for _ in range(rounds):
+        boxes = page.locator(POPUPS)
+        try:
+            vis = [boxes.nth(k) for k in range(min(boxes.count(), 10))]   # 弹窗外壳常常 0 尺寸，看里面的按钮可不可见
+        except Exception:
+            vis = []
+        hit, text = None, ""
+        for box in vis:
+            try:
+                text = " ".join(box.inner_text(timeout=2000).split())[:120]
+            except Exception:
+                text = ""
+            if not text:
+                continue
+            hit = _dismiss_in(box)
+            if not hit and last == text:          # 上一轮按 Esc 没关掉：点右上角的 ×
+                try:
+                    x = box.locator(CLOSE_ICONS)
+                    if x.count() and x.first.is_visible():
+                        x.first.click(timeout=3000)
+                        hit = "×"
+                except Exception:
+                    pass
+            if hit:
+                break
+        overlay = page.locator('div.TUXModal-overlay[data-transition-status="open"], .react-joyride__overlay')
+        try:
+            has_overlay = overlay.count() > 0 and overlay.first.is_visible()
+        except Exception:
+            has_overlay = False
         if not hit:
+            if not has_overlay:
+                return
             page.keyboard.press("Escape")
             hit = "Esc"
-        log(f"  关掉弹窗（{hit}）：{text}")
+            if last == text and page.locator('.react-joyride__overlay').count():
+                try:
+                    page.locator('.react-joyride__overlay').first.click(timeout=3000, force=True)
+                except Exception:
+                    pass
+        log(f"  关掉弹窗（{hit}）：{text or '遮罩层'}")
+        last = text
         page.wait_for_timeout(1200)
+
+
+def click_through(page, loc, tries=4):
+    """点一个元素；被弹窗挡住就先关弹窗再点"""
+    for k in range(tries):
+        try:
+            loc.click(timeout=8000)
+            return
+        except Exception as e:
+            if "intercepts pointer events" not in str(e) and "Timeout" not in str(e):
+                raise
+            log("  被弹窗挡住了，先关弹窗")
+            dismiss_popups(page)
+    loc.click(timeout=8000, force=True)
 
 
 def fill_caption(page, caption):
@@ -117,7 +167,7 @@ def fill_caption(page, caption):
     ed.wait_for(state="visible", timeout=180000)
     page.wait_for_timeout(2500)
     dismiss_popups(page)
-    ed.click()
+    click_through(page, ed)
     page.keyboard.press("Control+A")
     page.keyboard.press("Backspace")
     page.wait_for_timeout(500)
