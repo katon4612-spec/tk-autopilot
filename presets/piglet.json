@@ -4,26 +4,101 @@
   "file_prefix": "TK爆款_小猪_",
   "collect": {
     "platform": "instagram",
-    "good_creators": ["pignic_cafe", "pignic_now", "pignic_farm", "mipigcafe", "minipig_busan", "pigcafe_mint",
-                      "lilitama0605", "shiratamapig", "creamchandayo", "minininiminnie", "omochi925_mipig"],
-    "other_creators": ["minibuta_saburoku36", "micropig_purpu", "micropig_gomamilk", "bliss_koty_micropig",
-                       "puko_puzo_micropig", "7themecafe", "zooorua", "mama_miyumiyu", "99cafe.chiangmai",
-                       "tinybarntales", "knucklebumpfarms", "autumnacresminipetpigs", "pintsizepigs",
-                       "mybestfriendhank", "kitty_micropig"],
-    "keywords": ["piglet", "babypig", "micropig", "teacuppig", "マイクロブタ", "ブタカフェ", "子豚", "ミニブタ",
-                 "마이크로피그", "미니피그", "아기돼지", "pigcafe", "minipig", "cutepig"],
-    "blacklist": ["sweet_pig_ah", "cutest.pigs", "yiyismallranch02", "justlovepig", "reelsforpleasure", "piggys.world",
-                  "pig.owners", "pig.collection", "pig._lover", "thepetcollective", "piglovelyday", "joyofpigs.co",
-                  "quest_injapan", "minipigletsavailable", "piggrown", "wildlifewondershub._", "instagram"],
-    "credit_markers": ["cr:", "credit", "dm for credit", "via @", "follow us for more", "📸 by", "📸 so", "repost"],
+    "good_creators": [
+      "pignic_cafe",
+      "pignic_now",
+      "pignic_farm",
+      "mipigcafe",
+      "minipig_busan",
+      "pigcafe_mint",
+      "lilitama0605",
+      "shiratamapig",
+      "creamchandayo",
+      "minininiminnie",
+      "omochi925_mipig"
+    ],
+    "other_creators": [
+      "minibuta_saburoku36",
+      "micropig_purpu",
+      "micropig_gomamilk",
+      "bliss_koty_micropig",
+      "puko_puzo_micropig",
+      "7themecafe",
+      "zooorua",
+      "mama_miyumiyu",
+      "99cafe.chiangmai",
+      "tinybarntales",
+      "knucklebumpfarms",
+      "autumnacresminipetpigs",
+      "pintsizepigs",
+      "mybestfriendhank",
+      "kitty_micropig"
+    ],
+    "keywords": [
+      "piglet",
+      "babypig",
+      "micropig",
+      "teacuppig",
+      "マイクロブタ",
+      "ブタカフェ",
+      "子豚",
+      "ミニブタ",
+      "마이크로피그",
+      "미니피그",
+      "아기돼지",
+      "pigcafe",
+      "minipig",
+      "cutepig"
+    ],
+    "blacklist": [
+      "sweet_pig_ah",
+      "cutest.pigs",
+      "yiyismallranch02",
+      "justlovepig",
+      "reelsforpleasure",
+      "piggys.world",
+      "pig.owners",
+      "pig.collection",
+      "pig._lover",
+      "thepetcollective",
+      "piglovelyday",
+      "joyofpigs.co",
+      "quest_injapan",
+      "minipigletsavailable",
+      "piggrown",
+      "wildlifewondershub._",
+      "instagram"
+    ],
+    "credit_markers": [
+      "cr:",
+      "credit",
+      "dm for credit",
+      "via @",
+      "follow us for more",
+      "📸 by",
+      "📸 so",
+      "repost"
+    ],
     "min_likes": 50000,
     "min_likes_target_look": 20000,
-    "min_target_look": 0.10
+    "min_target_look": 0.1
   },
   "look": {
     "description": "粉色/白色/浅粉的迷你小猪仔",
-    "hue_ranges": [[330, 360], [0, 25]],
-    "sat_range": [0.10, 0.55],
+    "hue_ranges": [
+      [
+        330,
+        360
+      ],
+      [
+        0,
+        25
+      ]
+    ],
+    "sat_range": [
+      0.1,
+      0.55
+    ],
     "val_min": 0.55
   },
   "templates": {
@@ -32,15 +107,54 @@
       "width": 1080,
       "height": 1920,
       "fps": 30,
-      "cuts": [0, 2.2, 4.87, 6.97, 9.07, 11.13, 13.7],
+      "cuts": [
+        0,
+        2.2,
+        4.87,
+        6.97,
+        9.07,
+        11.13,
+        13.7
+      ],
       "fade_out": 0.4,
       "slots": [
-        {"role": "hook",   "note": "抓人开头：冲到镜头前/怼脸/大脸",   "motion": "high",  "speed": 1.0},
-        {"role": "calm",   "note": "安静段：走过来、趴着",            "motion": "low",   "speed": 1.0},
-        {"role": "freeze", "note": "「压」：呆住盯镜头，几乎不动",      "motion": "still", "speed": 1.0},
-        {"role": "burst",  "note": "「放」：冲刺、跑出来",            "motion": "high",  "speed": 1.1},
-        {"role": "crowd",  "note": "最响段：一群挤/跑",              "motion": "high",  "speed": 1.0, "crowd": true},
-        {"role": "ending", "note": "温馨收尾：睡觉、窝里、凑近镜头",    "motion": "low",   "speed": 1.0}
+        {
+          "role": "hook",
+          "note": "抓人开头：冲到镜头前/怼脸/大脸",
+          "motion": "high",
+          "speed": 1.0
+        },
+        {
+          "role": "calm",
+          "note": "安静段：走过来、趴着",
+          "motion": "low",
+          "speed": 1.0
+        },
+        {
+          "role": "freeze",
+          "note": "「压」：呆住盯镜头，几乎不动",
+          "motion": "still",
+          "speed": 1.0
+        },
+        {
+          "role": "burst",
+          "note": "「放」：冲刺、跑出来",
+          "motion": "high",
+          "speed": 1.1
+        },
+        {
+          "role": "crowd",
+          "note": "最响段：一群挤/跑",
+          "motion": "high",
+          "speed": 1.0,
+          "crowd": true
+        },
+        {
+          "role": "ending",
+          "note": "温馨收尾：睡觉、窝里、凑近镜头",
+          "motion": "low",
+          "speed": 1.0
+        }
       ],
       "effects": {
         "zoom": 1.15,
@@ -79,7 +193,16 @@
       "Piglet o'clock",
       "Small pigs, big energy"
     ],
-    "emojis": ["🐷💕", "🐷💨", "🐽✨", "🐷🐷", "🐖💗", "🐷🌸", "🐽💞", "🐷✨"],
+    "emojis": [
+      "🐷💕",
+      "🐷💨",
+      "🐽✨",
+      "🐷🐷",
+      "🐖💗",
+      "🐷🌸",
+      "🐽💞",
+      "🐷✨"
+    ],
     "questions": [
       "Which one is coming home with you?",
       "Which one is your favorite?",
@@ -94,20 +217,167 @@
       "Which one are you?",
       "Should we go back tomorrow?"
     ],
-    "tags_fixed": ["#minipig", "#piglet"],
-    "tags_pool": ["#babypig", "#pigcafe", "#cuteanimals", "#pigsoftiktok", "#cutepig", "#micropig", "#teacuppig",
-                  "#animalsoftiktok", "#babyanimals", "#pigs"],
+    "tags_fixed": [
+      "#minipig",
+      "#piglet"
+    ],
+    "tags_pool": [
+      "#babypig",
+      "#pigcafe",
+      "#cuteanimals",
+      "#pigsoftiktok",
+      "#cutepig",
+      "#micropig",
+      "#teacuppig",
+      "#animalsoftiktok",
+      "#babyanimals",
+      "#pigs"
+    ],
     "tags_count": 3,
     "mix_ratio": 0.7
   },
   "music_keywords": "happy ukulele, cute, playful, upbeat",
-  "pinned_comments": ["Part {n}? 👇🐷", "Which one is yours? 🐷💕", "More piglets tomorrow? 👇", "Name them! 👇🐽",
-                      "Part {n} or nap time? 🐷💤", "Which pig should star next? 👇"],
+  "pinned_comments": [
+    "Part {n}? 👇🐷",
+    "Which one is yours? 🐷💕",
+    "More piglets tomorrow? 👇",
+    "Name them! 👇🐽",
+    "Part {n} or nap time? 🐷💤",
+    "Which pig should star next? 👇"
+  ],
   "rules": [
     "只用粉白色小小猪仔；场景、品种、大小、长相统一，像同一窝",
     "画面里不要有人，尽量不要手；不要张嘴、打哈欠的镜头",
     "不要 AI 生成素材；只用 1080P 及以上原片；避开原片烧录字幕",
     "每个镜头是一个完整动作；切点卡拍点；同一批素材做的两条要隔天发",
     "不要用 #kunekunepigs"
-  ]
+  ],
+  "caption_lang": "en",
+  "i18n": {
+    "zh-TW": {
+      "captions": [
+        "小豬咖啡廳 第 {n} 集 🐷💕 你想帶哪一隻回家？\n#迷你豬 #小豬 #豬豬 #可愛動物 #療癒",
+        "粉紅小豬暴衝中 🐷💨 你最喜歡哪一隻？\n#迷你豬 #小豬 #可愛動物 #療癒 #萌寵",
+        "最軟萌的迎賓團 🐷🐷 你會想去嗎？\n#迷你豬 #小豬 #豬豬 #可愛動物 #療癒"
+      ],
+      "caption_parts": {
+        "openers": [
+          "小豬咖啡廳 第 {n} 集",
+          "粉紅小豬暴衝中",
+          "最軟萌的迎賓團",
+          "打開門就是一群小豬",
+          "誰訂了一箱粉紅小豬？",
+          "今日份的小豬",
+          "粉紅小豬出任務",
+          "一群小小豬在當小小豬",
+          "迷你豬遊行 第 {n} 集",
+          "聽到點心時間的小豬們",
+          "最可愛的塞車現場",
+          "小豬時間到"
+        ],
+        "emojis": [
+          "🐷💕",
+          "🐷💨",
+          "🐽✨",
+          "🐷🐷",
+          "🐖💗",
+          "🐷🌸"
+        ],
+        "questions": [
+          "你想帶哪一隻回家？",
+          "你最喜歡哪一隻？",
+          "你會想去嗎？",
+          "選一隻！",
+          "幫牠取個名字吧！",
+          "左邊還是右邊？",
+          "你數到幾隻？",
+          "標記一個今天需要療癒的人"
+        ],
+        "tags_fixed": [
+          "#迷你豬",
+          "#小豬"
+        ],
+        "tags_pool": [
+          "#豬豬",
+          "#可愛動物",
+          "#療癒",
+          "#萌寵",
+          "#小豬咖啡廳",
+          "#寵物",
+          "#動物",
+          "#可愛"
+        ],
+        "tags_count": 3,
+        "mix_ratio": 0.7
+      },
+      "pinned_comments": [
+        "要看第 {n} 集嗎？👇🐷",
+        "你選哪一隻？🐷💕",
+        "明天還要看小豬嗎？👇",
+        "幫牠們取名字！👇🐽"
+      ]
+    },
+    "zh-CN": {
+      "captions": [
+        "小猪咖啡馆 第 {n} 集 🐷💕 你想带哪一只回家？\n#迷你猪 #小猪 #猪猪 #可爱动物 #治愈",
+        "粉色小猪冲刺中 🐷💨 你最喜欢哪一只？\n#迷你猪 #小猪 #可爱动物 #治愈 #萌宠",
+        "最软萌的迎宾团 🐷🐷 你会想去吗？\n#迷你猪 #小猪 #猪猪 #可爱动物 #治愈"
+      ],
+      "caption_parts": {
+        "openers": [
+          "小猪咖啡馆 第 {n} 集",
+          "粉色小猪冲刺中",
+          "最软萌的迎宾团",
+          "一开门就是一群小猪",
+          "谁订了一箱粉色小猪？",
+          "今日份的小猪",
+          "粉色小猪出任务",
+          "迷你猪游行 第 {n} 集",
+          "听到加餐的小猪们",
+          "最可爱的堵车现场",
+          "小猪时间到"
+        ],
+        "emojis": [
+          "🐷💕",
+          "🐷💨",
+          "🐽✨",
+          "🐷🐷",
+          "🐖💗",
+          "🐷🌸"
+        ],
+        "questions": [
+          "你想带哪一只回家？",
+          "你最喜欢哪一只？",
+          "你会想去吗？",
+          "选一只！",
+          "给它取个名字吧！",
+          "左边还是右边？",
+          "你数到几只？",
+          "@一个今天需要治愈的人"
+        ],
+        "tags_fixed": [
+          "#迷你猪",
+          "#小猪"
+        ],
+        "tags_pool": [
+          "#猪猪",
+          "#可爱动物",
+          "#治愈",
+          "#萌宠",
+          "#小猪咖啡馆",
+          "#宠物",
+          "#动物",
+          "#可爱"
+        ],
+        "tags_count": 3,
+        "mix_ratio": 0.7
+      },
+      "pinned_comments": [
+        "要看第 {n} 集吗？👇🐷",
+        "你选哪一只？🐷💕",
+        "明天还要看小猪吗？👇",
+        "给它们取名字！👇🐽"
+      ]
+    }
+  }
 }

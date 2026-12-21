@@ -26,13 +26,51 @@ def can_mix(parts):
     return bool(parts) and any(x.strip() for x in parts.get("openers") or [])
 
 
+REGION_LANG = {"TW": "zh-TW", "HK": "zh-TW", "MO": "zh-TW", "CN": "zh-CN"}
+LANG_NAMES = {"en": "English", "zh-TW": "繁體中文", "zh-CN": "简体中文"}
+
+
+def account_region(cfg, acc):
+    """账号所在地区（两位国家代码）：tk-farm 看环境的国家，内置浏览器看 IP 库检测到的国家"""
+    try:
+        if (acc.get("backend") or "local") == "tkfarm":
+            from . import browsers
+            env = next((e for e in browsers.tkfarm_envs(cfg) if e["name"] == acc.get("profile")), None)
+            return ((env or {}).get("country") or "").upper()[:2]
+        if acc.get("proxy_id"):
+            from . import proxies
+            px = proxies.get(acc["proxy_id"]) or {}
+            return ((px.get("check") or {}).get("cc") or "").upper()
+    except Exception:
+        pass
+    return ""
+
+
+def caption_lang(cfg, acc):
+    """账号的文案语言：账号里选了就用；「自动」按地区（台湾/香港/澳门 → 繁体，大陆 → 简体，其他 → 英文）"""
+    lang = (acc or {}).get("caption_lang") or "auto"
+    if lang != "auto":
+        return lang
+    return REGION_LANG.get(account_region(cfg, acc or {}), "en")
+
+
 def caption_for(cfg, preset, account, k):
     """整句模板（文案模板页 / 预设 captions）和文案裂变词库（预设 caption_parts）都有时，
     大约 7 成用裂变组合、3 成用整句模板；最近 50 条用过的文案不再用。"""
     import random
-    caps = [c for c in (cfg.get("caption_templates") or preset.get("captions") or []) if c.strip()]
-    pins = [c for c in (cfg.get("pinned_comments") or preset.get("pinned_comments") or []) if c.strip()]
-    parts = preset.get("caption_parts") or {}
+    acc = next((a for a in cfg.get("accounts") or [] if a.get("name") == account), {})
+    lang = caption_lang(cfg, acc)
+    pack = (preset.get("i18n") or {}).get(lang) if lang != (preset.get("caption_lang") or "en") else None
+    if pack:          # 这个语言有专门的词库：整句、裂变、置顶评论都用它
+        caps = [c for c in pack.get("captions") or [] if c.strip()]
+        pins = [c for c in pack.get("pinned_comments") or [] if c.strip()]
+        parts = pack.get("caption_parts") or {}
+    else:
+        if lang != (preset.get("caption_lang") or "en"):
+            log(f"  题材「{preset.get('title') or ''}」没有{LANG_NAMES.get(lang, lang)}文案库，{account} 先用默认文案")
+        caps = [c for c in (cfg.get("caption_templates") or preset.get("captions") or []) if c.strip()]
+        pins = [c for c in (cfg.get("pinned_comments") or preset.get("pinned_comments") or []) if c.strip()]
+        parts = preset.get("caption_parts") or {}
     from . import publisher
     q = publisher.load_queue()
     n = sum(1 for it in q if it.get("account") == account) + 1      # 「part N」接着往下编
@@ -56,6 +94,17 @@ def caption_for(cfg, preset, account, k):
         order = pins[(n + k) % len(pins):] + pins[:(n + k) % len(pins)]
         pin = next((p for p in order if p.replace("{n}", str(n + 1)) not in recent_pins), order[0]).replace("{n}", str(n + 1))
     return cap, pin
+
+def caption_for_account(cfg, account, k=0):
+    """按账号绑定的题材和文案语言出一条文案（手动加入队列时用）"""
+    acc = next((a for a in cfg.get("accounts") or [] if a.get("name") == account), {})
+    name = acc.get("preset") or cfg.get("default_preset") or cfg.get("preset") or "piglet"
+    try:
+        preset = core.read_json(core.preset_file(name), {})
+    except Exception:
+        preset = core.load_preset(cfg)
+    return caption_for(cfg, preset, account, k)
+
 
 def queue_new(cfg, preset, files):
     from . import publisher

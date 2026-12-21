@@ -2,7 +2,10 @@
   "name": "menswear",
   "title": "男装实拍卡点",
   "file_prefix": "TK_男装_",
-  "skip_steps": ["collect", "download"],
+  "skip_steps": [
+    "collect",
+    "download"
+  ],
   "collect": {
     "platform": "own",
     "good_creators": [],
@@ -28,15 +31,53 @@
       "width": 1080,
       "height": 1920,
       "fps": 30,
-      "cuts": [0, 2.0, 4.5, 7.0, 9.5, 12.0, 15.0],
+      "cuts": [
+        0,
+        2.0,
+        4.5,
+        7.0,
+        9.5,
+        12.0,
+        15.0
+      ],
       "fade_out": 0.6,
       "slots": [
-        {"role": "hook",   "note": "开头：走向镜头、甩外套、整体上身，动作最大", "motion": "high",  "speed": 1.0},
-        {"role": "turn",   "note": "转身展示版型、侧面背面",                  "motion": "low",   "speed": 1.0},
-        {"role": "detail", "note": "面料/走线/logo/拉链特写，几乎不动",        "motion": "still", "speed": 1.0},
-        {"role": "move",   "note": "走动、插兜、抬手，看上身效果",            "motion": "high",  "speed": 1.0},
-        {"role": "style",  "note": "换角度/搭配展示",                        "motion": "low",   "speed": 1.0},
-        {"role": "ending", "note": "收尾：站定、看镜头、定格",                 "motion": "still", "speed": 1.0}
+        {
+          "role": "hook",
+          "note": "开头：走向镜头、甩外套、整体上身，动作最大",
+          "motion": "high",
+          "speed": 1.0
+        },
+        {
+          "role": "turn",
+          "note": "转身展示版型、侧面背面",
+          "motion": "low",
+          "speed": 1.0
+        },
+        {
+          "role": "detail",
+          "note": "面料/走线/logo/拉链特写，几乎不动",
+          "motion": "still",
+          "speed": 1.0
+        },
+        {
+          "role": "move",
+          "note": "走动、插兜、抬手，看上身效果",
+          "motion": "high",
+          "speed": 1.0
+        },
+        {
+          "role": "style",
+          "note": "换角度/搭配展示",
+          "motion": "low",
+          "speed": 1.0
+        },
+        {
+          "role": "ending",
+          "note": "收尾：站定、看镜头、定格",
+          "motion": "still",
+          "speed": 1.0
+        }
       ],
       "effects": {
         "zoom": 1.0,
@@ -71,7 +112,16 @@
       "This fabric though",
       "How we style it, part {n}"
     ],
-    "emojis": ["🔥", "🧥", "👌", "⚡", "🖤", "✨", "👕", "😎"],
+    "emojis": [
+      "🔥",
+      "🧥",
+      "👌",
+      "⚡",
+      "🖤",
+      "✨",
+      "👕",
+      "😎"
+    ],
     "questions": [
       "Would you wear this?",
       "Which color would you pick?",
@@ -84,18 +134,185 @@
       "Casual or smart?",
       "What size are you?"
     ],
-    "tags_fixed": ["#mensfashion", "#menswear"],
-    "tags_pool": ["#ootd", "#outfitideas", "#streetwear", "#mensstyle", "#outfitinspo", "#mensoutfit", "#styletips",
-                  "#fashiontiktok", "#fitcheck", "#casualstyle", "#minimalstyle"],
+    "tags_fixed": [
+      "#mensfashion",
+      "#menswear"
+    ],
+    "tags_pool": [
+      "#ootd",
+      "#outfitideas",
+      "#streetwear",
+      "#mensstyle",
+      "#outfitinspo",
+      "#mensoutfit",
+      "#styletips",
+      "#fashiontiktok",
+      "#fitcheck",
+      "#casualstyle",
+      "#minimalstyle"
+    ],
     "tags_count": 3,
     "mix_ratio": 0.7
   },
   "music_keywords": "hip hop beat, fashion, groove, upbeat electronic, funk",
-  "pinned_comments": ["Which color next? 👇", "Part {n}? 👇🔥", "Size questions? Ask below 👇", "Rate the fit 1-10 👇"],
+  "pinned_comments": [
+    "Which color next? 👇",
+    "Part {n}? 👇🔥",
+    "Size questions? Ask below 👇",
+    "Rate the fit 1-10 👇"
+  ],
   "rules": [
     "只用自己拍的产品实拍素材；按款建文件夹，一条视频只出现一个款（或一套搭配）",
     "竖屏拍，720P 及以上（最好 1080P）；每段素材拍一个完整动作（走过来、转身、特写各一段）",
     "颜色要真实，调色只做轻微处理，不要让衣服偏色",
     "文案不写价格、折扣和没法保证的说法（如“最便宜”“100% 纯棉”除非确实如此）"
-  ]
+  ],
+  "caption_lang": "en",
+  "i18n": {
+    "zh-TW": {
+      "captions": [
+        "今日穿搭 {n} 🔥 你會這樣穿嗎？\n#男生穿搭 #男裝 #穿搭 #ootd #日常穿搭",
+        "一件外套百搭整個秋冬 🧥 你會選哪個顏色？\n#男生穿搭 #男裝 #穿搭分享 #外套 #ootd",
+        "簡單乾淨的日常感 👌 這套幫我打個分 1-10\n#男生穿搭 #男裝 #日常穿搭 #ootd #穿搭",
+        "15 秒升級你的日常穿搭 ⚡ 可以還是不行？\n#男生穿搭 #男裝 #穿搭靈感 #ootd #台灣穿搭"
+      ],
+      "caption_parts": {
+        "openers": [
+          "今日穿搭 {n}",
+          "一件外套百搭整個季節",
+          "簡單乾淨的日常感",
+          "升級你的日常穿搭",
+          "一件單品，好多種搭法",
+          "新款到貨",
+          "每天都能穿的基本款",
+          "細節決定質感",
+          "你的新日常穿搭",
+          "極簡但有型",
+          "週末就這樣穿",
+          "忙碌的日子也要好好穿",
+          "看這個布料質感",
+          "我們這樣搭，第 {n} 集"
+        ],
+        "emojis": [
+          "🔥",
+          "🧥",
+          "👌",
+          "⚡",
+          "🖤",
+          "✨",
+          "👕",
+          "😎"
+        ],
+        "questions": [
+          "你會這樣穿嗎？",
+          "你會選哪個顏色？",
+          "這套幫我打個分 1-10",
+          "可以還是不行？",
+          "你會怎麼搭？",
+          "黑色還是白色？",
+          "喜歡的留個 🔥",
+          "標記一個需要這套的朋友",
+          "休閒還是正式？",
+          "你平常穿什麼尺寸？"
+        ],
+        "tags_fixed": [
+          "#男生穿搭",
+          "#男裝"
+        ],
+        "tags_pool": [
+          "#穿搭",
+          "#ootd",
+          "#日常穿搭",
+          "#穿搭分享",
+          "#穿搭靈感",
+          "#台灣穿搭",
+          "#外套",
+          "#休閒穿搭",
+          "#簡約穿搭",
+          "#男生",
+          "#每日穿搭"
+        ],
+        "tags_count": 3,
+        "mix_ratio": 0.7
+      },
+      "pinned_comments": [
+        "下一個想看什麼顏色？👇",
+        "要看第 {n} 集嗎？👇🔥",
+        "尺寸問題留言問我 👇",
+        "這套打幾分？1-10 👇"
+      ]
+    },
+    "zh-CN": {
+      "captions": [
+        "今日穿搭 {n} 🔥 你会这样穿吗？\n#男生穿搭 #男装 #穿搭 #ootd #日常穿搭",
+        "一件外套百搭整个秋冬 🧥 你会选哪个颜色？\n#男生穿搭 #男装 #穿搭分享 #外套 #ootd",
+        "简单干净的日常感 👌 这套帮我打个分 1-10\n#男生穿搭 #男装 #日常穿搭 #ootd #穿搭",
+        "15 秒升级你的日常穿搭 ⚡ 可以还是不行？\n#男生穿搭 #男装 #穿搭灵感 #ootd #每日穿搭"
+      ],
+      "caption_parts": {
+        "openers": [
+          "今日穿搭 {n}",
+          "一件外套百搭整个季节",
+          "简单干净的日常感",
+          "升级你的日常穿搭",
+          "一件单品，好多种搭法",
+          "新款到货",
+          "每天都能穿的基本款",
+          "细节决定质感",
+          "你的新日常穿搭",
+          "极简但有型",
+          "周末就这样穿",
+          "忙碌的日子也要好好穿",
+          "看这个面料质感",
+          "我们这样搭，第 {n} 集"
+        ],
+        "emojis": [
+          "🔥",
+          "🧥",
+          "👌",
+          "⚡",
+          "🖤",
+          "✨",
+          "👕",
+          "😎"
+        ],
+        "questions": [
+          "你会这样穿吗？",
+          "你会选哪个颜色？",
+          "这套帮我打个分 1-10",
+          "可以还是不行？",
+          "你会怎么搭？",
+          "黑色还是白色？",
+          "喜欢的留个 🔥",
+          "@一个需要这套的朋友",
+          "休闲还是正式？",
+          "你平时穿什么尺码？"
+        ],
+        "tags_fixed": [
+          "#男生穿搭",
+          "#男装"
+        ],
+        "tags_pool": [
+          "#穿搭",
+          "#ootd",
+          "#日常穿搭",
+          "#穿搭分享",
+          "#穿搭灵感",
+          "#外套",
+          "#休闲穿搭",
+          "#简约穿搭",
+          "#男生",
+          "#每日穿搭"
+        ],
+        "tags_count": 3,
+        "mix_ratio": 0.7
+      },
+      "pinned_comments": [
+        "下一个想看什么颜色？👇",
+        "要看第 {n} 集吗？👇🔥",
+        "尺码问题评论区问我 👇",
+        "这套打几分？1-10 👇"
+      ]
+    }
+  }
 }

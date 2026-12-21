@@ -375,7 +375,14 @@ def api(path, body):
         acc = body.get("account") or (c["accounts"][0]["name"] if c["accounts"] else "")
         if not acc:
             raise ValueError("先在「账号管理」里新建账号")
-        return {"msg": f"加入队列 {publisher.add_to_queue(files, acc, body.get('caption', ''))} 条"}
+        if body.get("caption"):
+            return {"msg": f"加入队列 {publisher.add_to_queue(files, acc, body['caption'])} 条"}
+        from . import pipeline        # 没写文案：按账号的题材和文案语言自动配一条（之后可以在队列里改）
+        n = 0
+        for k, f in enumerate(files):
+            cap, pin = pipeline.caption_for_account(c, acc, k)
+            n += publisher.add_to_queue([f], acc, cap, pin)
+        return {"msg": f"加入队列 {n} 条，已按账号的文案语言自动配好文案（可以在队列里改）"}
     if path == "/api/queue/update":
         q = publisher.load_queue()
         for it in q:
