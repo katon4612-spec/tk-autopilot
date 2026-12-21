@@ -404,7 +404,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
 
   <section data-page="tpl" hidden>
     <div class="card">
-      <div class="toolbar"><button class="btn pri" id="tplNew">＋ 新建模板</button><span class="sp"></span><span class="sub">在队列里编辑文案时可以一键套用</span></div>
+      <div class="toolbar"><button class="btn pri" id="tplNew">＋ 新建模板</button><div class="seg" id="tplLang"><a data-l="en" class="on">English</a><a data-l="zh-TW">繁體中文</a><a data-l="zh-CN">简体中文</a></div><span class="sp"></span><span class="sub">账号用哪种语言，在「账号管理 → 编辑 → 文案语言」里选（默认按 IP 地区：台湾 → 繁體）</span></div>
       <table>
         <thead><tr><th style="width:56px">序号</th><th>模板内容</th><th style="width:140px">操作</th></tr></thead>
         <tbody id="tplBody"></tbody>
@@ -585,21 +585,22 @@ $('#runAllLive').onclick=async()=>{const lines=S.accounts.filter(a=>a.enabled).m
 $('#stopBtn').onclick=async()=>{if(confirm('停止正在运行的任务？'))await post('/api/stop');refresh()};
 $('#quitBtn').onclick=async()=>{if(confirm('退出面板？每日定时发布不受影响。')){await post('/api/quit');document.body.innerHTML='<p style="padding:40px;color:#646a73">面板已退出，可以关掉这个窗口。</p>'}};
 
+const allTpls=()=>[...(S.templates_i18n||{})['zh-TW']||[],...(S.templates_i18n||{})['zh-CN']||[],...S.templates];
 function editItem(it){
   openDrawer('编辑发布内容',`
     <div class="prev"><img src="/thumb?f=${encodeURIComponent(it.file)}" title="点击预览"><div><div class="vname">${esc(it.file)}</div><div style="margin:6px 0"><span class="tag s-${it.status}">${STATUS[it.status]}</span></div><div class="sub">${it.posted_at?'发布于 '+fmt(it.posted_at):'加入于 '+esc(it.added||'')}</div></div></div>
     ${it.last_error&&it.status!=='posted'?`<div class="alert err">上次失败：${esc(it.last_error)}</div>`:''}
     <div class="fi"><label>发布账号</label><select class="f" id="eAcc" style="width:100%">${S.accounts.map(a=>`<option ${a.name===it.account?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
     <div class="fi"><label>文案 <span class="req">*</span></label><textarea class="f" id="eCap" rows="5" placeholder="英文一句 + 结尾问题 + 4~5 个标签">${esc(it.caption)}</textarea>
-      <div class="row" style="margin-top:8px"><button class="btn sm" id="eTpl">随机套模板</button><select class="f" id="eTplSel" style="height:28px;flex:1;min-width:0"><option value="">或选择模板…</option>${S.templates.map((t,i)=>`<option value="${i}">${esc(t.split('\n')[0])}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="eTpl">随机套模板</button><select class="f" id="eTplSel" style="height:28px;flex:1;min-width:0"><option value="">或选择模板…</option>${allTpls().map((t,i)=>`<option value="${i}">${esc(t.split('\n')[0])}</option>`).join('')}</select></div>
       <div class="help" id="eCnt"></div></div>
     <div class="fi"><label>置顶评论</label><input class="f" id="ePin" style="width:100%" value="${esc(it.pinned_comment)}" placeholder="例如：Part 4? 👇🐷"><div class="help">审核通过、作品公开后，「检查登录」时会自动发这条评论；网页版不能置顶，置顶要在手机 App 里长按评论</div></div>
     <div class="fi"><label>状态</label><div class="row"><button class="btn sm" id="eMark">${it.status==='posted'?'改回待发':'标记为已发布'}</button><button class="btn sm danger" id="eDel">移出队列</button></div></div>`,
     `<button class="btn" id="eCancel">取消</button><button class="btn pri" id="eSave">保存</button>`);
   const cnt=()=>{const c=$('#eCap').value;$('#eCnt').textContent=`${c.length} 字符 · ${(c.match(/#\w+/g)||[]).length} 个标签`};cnt();$('#eCap').oninput=cnt;
   $('#dBody .prev img').onclick=()=>view('v',it.file);
-  $('#eTpl').onclick=()=>{if(!S.templates.length)return toast('还没有模板',1);$('#eCap').value=S.templates[Math.floor(Math.random()*S.templates.length)];cnt()};
-  $('#eTplSel').onchange=e=>{if(e.target.value!==''){$('#eCap').value=S.templates[+e.target.value];cnt()}};
+  $('#eTpl').onclick=()=>{const L=allTpls();if(!L.length)return toast('还没有模板',1);$('#eCap').value=L[Math.floor(Math.random()*L.length)];cnt()};
+  $('#eTplSel').onchange=e=>{if(e.target.value!==''){$('#eCap').value=allTpls()[+e.target.value];cnt()}};
   $('#eCancel').onclick=closeDrawer;
   $('#eSave').onclick=async()=>{await post('/api/queue/update',{id:it.id,caption:$('#eCap').value.trim(),pinned_comment:$('#ePin').value,account:$('#eAcc').value});closeDrawer();refresh()};
   $('#eMark').onclick=async()=>{await post('/api/queue/update',{id:it.id,status:it.status==='posted'?'pending':'posted'});closeDrawer();refresh()};
@@ -886,15 +887,17 @@ async function editAcc(i){await loadIps(1);const a=i>=0?S.accounts[i]:{name:'',b
     if(i>=0)S.accounts[i]=n;else S.accounts.push(n);closeDrawer();saveAccs('账号已保存')};
 }
 
-function renderTpls(){$('#tplBody').innerHTML=S.templates.length?S.templates.map((t,i)=>`<tr data-i="${i}"><td class="sub">${i+1}</td><td><div class="cap" style="max-width:none">${esc(t)}</div></td><td class="op"><button class="link" data-a="edit">编辑</button><button class="link" data-a="copy">复制</button><button class="link red" data-a="del">删除</button></td></tr>`).join(''):`<tr><td colspan="3"><div class="empty">还没有自己的模板，自动进队列时用题材预设自带的文案</div></td></tr>`}
-async function saveTpls(msg){await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);toast(msg);await refresh();renderTpls()}
+let TL='en';const tplList=()=>TL==='en'?S.templates:((S.templates_i18n||{})[TL]=(S.templates_i18n||{})[TL]||[]);
+$('#tplLang').onclick=e=>{const a=e.target.closest('a[data-l]');if(!a)return;TL=a.dataset.l;$('#tplLang').querySelectorAll('a').forEach(x=>x.classList.toggle('on',x===a));renderTpls()};
+function renderTpls(){const L=tplList();$('#tplBody').innerHTML=L.length?L.map((t,i)=>`<tr data-i="${i}"><td class="sub">${i+1}</td><td><div class="cap" style="max-width:none">${esc(t)}</div></td><td class="op"><button class="link" data-a="edit">编辑</button><button class="link" data-a="copy">复制</button><button class="link red" data-a="del">删除</button></td></tr>`).join(''):`<tr><td colspan="3"><div class="empty">${TL==='en'?'还没有自己的模板，自动进队列时用题材预设自带的文案':'这个题材还没有这种语言的整句模板（自动配文案时仍会用裂变词库）'}</div></td></tr>`}
+async function saveTpls(msg){if(TL==='en')await post('/api/accounts/save',{accounts:S.accounts,templates:S.templates},1);else await post('/api/templates/save',{lang:TL,templates:tplList()});toast(msg);await refresh();renderTpls()}
 $('#tplBody').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i,a=e.target.dataset.a;
-  if(a==='edit')editTpl(i);if(a==='copy'){await navigator.clipboard.writeText(S.templates[i]);toast('已复制')}
-  if(a==='del'&&confirm('删除这个模板？')){S.templates.splice(i,1);saveTpls('已删除')}});
+  if(a==='edit')editTpl(i);if(a==='copy'){await navigator.clipboard.writeText(tplList()[i]);toast('已复制')}
+  if(a==='del'&&confirm('删除这个模板？')){tplList().splice(i,1);saveTpls('已删除')}});
 $('#tplNew').onclick=()=>editTpl(-1);
-function editTpl(i){openDrawer(i>=0?'编辑模板':'新建模板',`<div class="fi"><label>模板内容</label><textarea class="f" id="tTxt" rows="6" placeholder="英文一句 + 结尾问题&#10;#minipig #piglet ...">${i>=0?esc(S.templates[i]):''}</textarea><div class="help">格式：英文一句 + 结尾问题引导评论，换行后 4~5 个标签。可以写 {n} 表示「第几条」。模板为空时用题材预设自带的文案。</div></div>`,
+function editTpl(i){openDrawer(i>=0?'编辑模板':'新建模板',`<div class="fi"><label>模板内容</label><textarea class="f" id="tTxt" rows="6" placeholder="${TL==='en'?'英文一句 + 结尾问题&#10;#mensfashion #menswear ...':'一句 + 结尾问题&#10;#男生穿搭 #男裝 ...'}">${i>=0?esc(tplList()[i]):''}</textarea><div class="help">格式：英文一句 + 结尾问题引导评论，换行后 4~5 个标签。可以写 {n} 表示「第几条」。模板为空时用题材预设自带的文案。</div></div>`,
   `<button class="btn" id="tCancel">取消</button><button class="btn pri" id="tSave">保存</button>`);
-  $('#tCancel').onclick=closeDrawer;$('#tSave').onclick=()=>{const v=$('#tTxt').value.trim();if(!v)return toast('内容不能为空',1);if(i>=0)S.templates[i]=v;else S.templates.push(v);closeDrawer();saveTpls('模板已保存')}}
+  $('#tCancel').onclick=closeDrawer;$('#tSave').onclick=()=>{const v=$('#tTxt').value.trim();if(!v)return toast('内容不能为空',1);const L=tplList();if(i>=0)L[i]=v;else L.push(v);closeDrawer();saveTpls('模板已保存')}}
 
 async function loadSched(){sched=await get('/api/schedule/get');const on=!!sched.time;$('#schOn').checked=on;if(on)$('#schTime').value=sched.time;
   $('#schNext').textContent=on?(sched.next||'—'):'未开启';$('#schLast').textContent=sched.last&&!/1999/.test(String(sched.last))?sched.last:'还没跑过';

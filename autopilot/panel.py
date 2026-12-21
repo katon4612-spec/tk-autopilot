@@ -305,7 +305,8 @@ def api(path, body):
     c = core.load_cfg()
     if path == "/api/state":
         return {"accounts": c["accounts"], "templates": c.get("caption_templates", []) if core.is_default_topic()
-                else core.load_preset(c).get("captions", []), "topic": core.active_topic(), "default_topic": c["default_preset"],
+                else core.load_preset(c).get("captions", []),
+                "templates_i18n": {k: v.get("captions") or [] for k, v in (core.load_preset(c).get("i18n") or {}).items()}, "topic": core.active_topic(), "default_topic": c["default_preset"],
                 "topics": [{"name": n, "title": core.read_json(core.preset_file(n), {}).get("title", "")} for n in core.list_presets()], "queue": publisher.load_queue(),
                 "running": core.running_info(), "accounts_state": core.read_json(core.LOGS / "accounts_state.json", {}),
                 "envs": browsers.tkfarm_envs(c), "tkfarm": str(browsers.farm_dir(c)) if (browsers.farm_dir(c) / "tkfarm.py").exists() else "", "log": log_tail(), "alerts": core.read_json(core.ALERTS, []),
@@ -458,6 +459,15 @@ def api(path, body):
                 core.save_preset(core.active_topic(), {**pr, "captions": tpl})
         core.save_cfg(c)
         return {"msg": "账号设置已保存"}
+    if path == "/api/templates/save":       # 繁体/简体等语言的整句文案，存在当前题材预设的 i18n 里
+        lang = body.get("lang") or ""
+        if lang not in ("zh-TW", "zh-CN"):
+            raise ValueError("不支持的语言")
+        pr = core.load_preset()
+        i18n = pr.get("i18n") or {}
+        i18n[lang] = {**(i18n.get(lang) or {}), "captions": [t for t in body.get("templates") or [] if t.strip()]}
+        core.save_preset(core.active_topic(), {**pr, "i18n": i18n})
+        return {"msg": "模板已保存"}
     if path == "/api/task":
         args = [str(x) for x in body.get("args") or []]
         return {"msg": spawn(args, body.get("desc") or " ".join(args))}

@@ -162,11 +162,23 @@ def load_preset(cfg=None):
     """题材预设：presets/<名字>.json，data/presets/ 里同名文件优先（自己改的不会被更新覆盖）"""
     cfg = cfg or load_cfg()
     name = cfg.get("preset") or "piglet"
-    for d in (DATA / "presets", ROOT / "presets"):
-        p = d / f"{name}.json"
-        if p.exists():
-            return read_json(p, {})
+    p = preset_file(name)
+    if p:
+        return read_preset(name)
     raise RuntimeError(f"找不到题材预设 {name}（presets/{name}.json）")
+
+
+def read_preset(name):
+    """读题材预设；自己改过的（data/presets）缺哪种语言的文案库，就从软件自带的同名题材补上"""
+    p = preset_file(name)
+    data = read_json(p, {}) if p else {}
+    base = ROOT / "presets" / f"{name}.json"
+    if p and p != base and base.exists():
+        extra = read_json(base, {}).get("i18n") or {}
+        mine = data.get("i18n") or {}
+        if any(k not in mine for k in extra):
+            data["i18n"] = {**extra, **mine}
+    return data
 
 
 def preset_file(name):

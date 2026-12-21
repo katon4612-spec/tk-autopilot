@@ -100,7 +100,7 @@ def caption_for_account(cfg, account, k=0):
     acc = next((a for a in cfg.get("accounts") or [] if a.get("name") == account), {})
     name = acc.get("preset") or cfg.get("default_preset") or cfg.get("preset") or "piglet"
     try:
-        preset = core.read_json(core.preset_file(name), {})
+        preset = core.read_preset(name)
     except Exception:
         preset = core.load_preset(cfg)
     return caption_for(cfg, preset, account, k)
