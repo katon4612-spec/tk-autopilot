@@ -923,7 +923,9 @@ async function checkUpdate(force){try{const r=await fetch('/api/update/check',fo
 function renderUpdate(){const u=UP||{},b=$('#upBanner'),box=$('#upBox');
   const cur=u.local?`当前版本 <b>${esc(u.local)}</b>${u.how==='zip'?'（压缩包安装）':''}`:'当前版本：未知';
   const list=(u.commits||[]).length?`<ul style="margin:6px 0 0 18px;padding:0">${u.commits.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:(u.remote_msg?`<div class="sub">最新：${esc(u.remote_msg)}</div>`:'');
-  if(box)box.innerHTML=u.error?`${cur}　<span class="sub" style="color:#d97706">${esc(u.error)}</span>　<button class="btn sm" data-up="check">重新检查</button>`
+  if(box&&!UP){box.innerHTML='<span class="sub">正在检查更新…</span>';}
+  else if(box&&!u.local&&!u.error&&!u.update)box.innerHTML=`${cur}　<span class="sub" style="color:#d97706">不知道当前版本，建议更新一次</span>　<button class="btn sm pri" data-up="go">一键更新</button> <button class="btn sm" data-up="check">重新检查</button>`;
+  else if(box)box.innerHTML=u.error?`${cur}　<span class="sub" style="color:#d97706">${esc(u.error)}</span>　<button class="btn sm" data-up="check">重新检查</button>`
     :u.update?`${cur}　<b style="color:#1d4ed8">有新版本 ${esc(u.remote||'')}</b>　<button class="btn sm pri" data-up="go">一键更新</button> <button class="btn sm" data-up="check">重新检查</button>${list}`
     :`${cur}　<span class="sub" style="color:#16a34a">已是最新</span>　<button class="btn sm" data-up="check">检查更新</button>`;
   if(u.update&&!sessionStorage.upHide){b.style.display='flex';b.style.gap='10px';b.style.alignItems='center';
