@@ -198,24 +198,41 @@ def fill_caption(page, caption):
     page.wait_for_timeout(800)
 
 
-def set_visibility(page, want="Everyone"):
-    """「Who can see this post」明确选成所有人"""
+EVERYONE = ["Everyone", "所有人", "公开", "公開"]       # 「谁可以看」的「所有人」：英文 / 简体 / 繁体界面
+
+
+def set_visibility(page, want=None):
+    """「Who can see this post / 哪些人可以查看此貼文」明确选成所有人（界面是英文、简体还是繁体都行）"""
+    wants = [want] if want else EVERYONE
     box = page.locator('[data-e2e="video_visibility_container"]')
     box.wait_for(state="attached", timeout=60000)
     trig = box.locator('button[role="combobox"]').first
     trig.scroll_into_view_if_needed()
     cur = " ".join(trig.inner_text().split())
-    if cur != want:
-        trig.click()
+    if cur not in wants:
+        click_through(page, trig)
         page.wait_for_timeout(800)
-        opt = page.get_by_role("option", name=want, exact=True)
-        if not opt.count():
-            opt = page.locator('[role="listbox"], [role="dialog"]').get_by_text(want, exact=True)
-        opt.first.click(timeout=5000)
+        clicked = False
+        for w in wants:
+            for opt in (page.get_by_role("option", name=w, exact=True),
+                        page.locator('[role="listbox"], [role="dialog"]').get_by_text(w, exact=True)):
+                try:
+                    if opt.count() and opt.first.is_visible():
+                        opt.first.click(timeout=5000)
+                        clicked = True
+                        break
+                except Exception:
+                    pass
+            if clicked:
+                break
+        if not clicked:
+            opts = " / ".join(" ".join(x.split()) for x in page.locator('[role="option"]').all_inner_texts()[:6])
+            page.keyboard.press("Escape")
+            raise RuntimeError(f"可见范围的选项里没找到「所有人」（看到的选项：{opts or '无'}）")
         page.wait_for_timeout(800)
         cur = " ".join(trig.inner_text().split())
-    if cur != want:
-        raise RuntimeError(f"可见范围没能设成 {want}（现在是 {cur}）")
+    if cur not in wants:
+        raise RuntimeError(f"可见范围没能设成所有人（现在是 {cur}）")
     log(f"  可见范围：{cur}")
 
 
@@ -246,13 +263,15 @@ def set_schedule(page, hhmm, day_offset=0):
     box.scroll_into_view_if_needed()
     box.locator('input[name="postSchedule"][value="schedule"]').locator("xpath=..").click()
     page.wait_for_timeout(1500)
-    allow = page.get_by_role("button", name="Allow", exact=True)
+    allow = page.get_by_role("button", name=re.compile(r"^\s*(Allow|允许|允許)\s*$"))
     if allow.count() and allow.first.is_visible():     # 「允许视频先存到 TikTok 服务器再定时发」，用户已同意
         allow.first.click()
         log("  定时发布授权：Allow")
         page.wait_for_timeout(1500)
     # 日期
     dcb = page.get_by_label("Select date").first
+    if not dcb.count():
+        raise RuntimeError("TikTok 定时发布目前只支持英文界面：把这个账号的 TikTok 语言改成 English，或者在「定时」页关掉「TikTok 定时」")
     dcb.click()
     page.wait_for_timeout(800)
     pop = page.locator(f'[id="{dcb.get_attribute("aria-controls")}"]')
@@ -470,7 +489,7 @@ def wait_post_ready(page, minutes=15):
     while time.time() < end:
         try:
             if btn.count() and btn.first.is_enabled() and btn.first.get_attribute("aria-disabled") != "true":
-                busy = sum(page.get_by_text(t, exact=False).count() for t in ("上传中", "Uploading", "正在上传"))
+                busy = sum(page.get_by_text(t, exact=False).count() for t in ("上传中", "上傳中", "Uploading", "正在上传", "正在上傳"))
                 if not busy:
                     return btn.first
         except Exception:
@@ -493,7 +512,7 @@ def publish_one(cfg, ctx, item, live, slot=0):
     log(f"  已选择视频 {video.name}，上传中…")
     try:
         fill_caption(page, item["caption"])
-        set_visibility(page, "Everyone")
+        set_visibility(page)
         sch = cfg.get("tiktok_schedule") or {}
         item.pop("scheduled_for", None)
         if sch.get("enabled"):
@@ -514,11 +533,13 @@ def publish_one(cfg, ctx, item, live, slot=0):
     btn.click()
     for _ in range(4):           # 可能弹出「继续发布 / 立即发布」确认框
         page.wait_for_timeout(2500)
-        click_button(page, ["立即发布", "Post now", "继续发布", "Continue", "Schedule", "定时发布"])
+        click_button(page, ["立即发布", "立即發佈", "立即發布", "Post now", "继续发布", "繼續發佈", "繼續發布", "Continue",
+                            "Schedule", "定时发布", "定時發佈"])
     end = time.time() + 150
     while time.time() < end:
         if "tiktokstudio/content" in page.url or any(page.get_by_text(t, exact=False).count()
-                                                       for t in ("已发布", "视频已发布", "Your video has been", "Manage your posts", "管理你的作品")):
+                                                       for t in ("已发布", "已發佈", "视频已发布", "影片已發佈", "Your video has been", "Manage your posts",
+                                                                 "管理你的作品", "管理你的貼文", "管理您的貼文")):
             item["last_shot"] = shot(page, "posted")
             return "posted"
         page.wait_for_timeout(3000)
