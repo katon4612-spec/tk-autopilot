@@ -483,9 +483,47 @@ def post_pinned_comment(page, url, text):
     return True
 
 
-def wait_post_ready(page, minutes=15):
+UPLOAD_FAIL = ("上傳失敗", "上传失败", "Upload failed", "Couldn't upload", "無法上傳", "无法上传", "網路錯誤", "网络错误")
+RETRY = ("重試", "重试", "Retry", "Try again", "再試一次", "再试一次")
+DRAFT = re.compile(r"尚未儲存|尚未保存|未儲存|未保存|unsaved|continue editing", re.I)
+DISCARD = ("捨棄", "舍弃", "放棄", "放弃", "Discard")
+
+
+def discard_draft(page):
+    """上次没传完留下的「有一段編輯中的影片尚未儲存，要繼續編輯嗎？」：点「捨棄」，这次重新传"""
+    try:
+        bar = page.get_by_text(DRAFT).first
+        if not bar.count() or not bar.is_visible():
+            return False
+        for t in DISCARD:
+            b = page.get_by_role("button", name=t, exact=True)
+            if b.count() and b.first.is_visible():
+                b.first.click(timeout=3000)
+                log(f"  上次没传完的草稿：已点「{t}」，重新上传")
+                page.wait_for_timeout(1500)
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _upload_state(page):
+    """(失败了没有, 进度签名)：签名是页面上所有百分比和「上传中」字样，变了说明还在动"""
+    try:
+        body = page.inner_text("body", timeout=5000)
+    except Exception:
+        return False, ""
+    failed = any(t in body for t in UPLOAD_FAIL)
+    sig = " ".join(re.findall(r"\d{1,3}(?:\.\d)?\s?%", body)) + "|" + str(sum(body.count(t) for t in ("上传中", "上傳中", "Uploading")))
+    return failed, sig
+
+
+def wait_post_ready(page, minutes=20, stall_minutes=5, retries=3):
+    """等视频传完、发布按钮能点。上传失败自动点「重試」（最多 retries 次）；
+    进度 stall_minutes 分钟一点没动就停下（线路太慢），不会一直傻等"""
     btn = page.locator('button[data-e2e="post_video_button"]')
     end = time.time() + minutes * 60
+    last_sig, last_move, tried = None, time.time(), 0
     while time.time() < end:
         try:
             if btn.count() and btn.first.is_enabled() and btn.first.get_attribute("aria-disabled") != "true":
@@ -494,8 +532,22 @@ def wait_post_ready(page, minutes=15):
                     return btn.first
         except Exception:
             pass
+        failed, sig = _upload_state(page)
+        if failed:
+            if tried >= retries:
+                raise RuntimeError(f"上传失败，自动重试了 {retries} 次还是不行：这条线路太慢或不稳定，换个 IP 再发")
+            hit = click_button(page, list(RETRY))
+            tried += 1
+            log(f"  上传失败，自动点「{hit or '重试'}」（第 {tried} 次）")
+            last_move = time.time()
+            page.wait_for_timeout(5000)
+            continue
+        if sig != last_sig:
+            last_sig, last_move = sig, time.time()
+        elif time.time() - last_move > stall_minutes * 60:
+            raise RuntimeError(f"上传卡住了：{stall_minutes} 分钟进度一点没动，这条线路太慢。换个快点的 IP 再发，发布时别手动点页面")
         page.wait_for_timeout(3000)
-    raise RuntimeError("等了 15 分钟视频还没传完，发布按钮一直不可用")
+    raise RuntimeError(f"等了 {minutes} 分钟视频还没传完：线路太慢，换个快点的 IP 再发")
 
 
 def publish_one(cfg, ctx, item, live, slot=0):
@@ -508,6 +560,7 @@ def publish_one(cfg, ctx, item, live, slot=0):
     if not ok:
         item["last_shot"] = shot(page, "not_logged_in")
         raise RuntimeError("上传页没打开：这个环境里 TikTok 多半没登录")
+    discard_draft(page)
     page.set_input_files('input[type="file"]', str(video))
     log(f"  已选择视频 {video.name}，上传中…")
     try:
