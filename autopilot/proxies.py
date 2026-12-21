@@ -237,6 +237,8 @@ def tiktok_check(req, timeout=15):
         r = requests.get("https://www.tiktok.com/", proxies={"http": req, "https": req}, timeout=timeout,
                          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                                                 "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"}, allow_redirects=True)
+        if r.status_code in (403, 429):
+            return {"tiktok": False, "tiktok_err": f"TikTok 拒绝了这个 IP（{r.status_code}）：被风控或请求太频繁，换线路或过几小时再试"}
         return {"tiktok": r.status_code < 500, "tiktok_err": "" if r.status_code < 500 else f"TikTok 返回 {r.status_code}"}
     except Exception as e:
         m = str(e)

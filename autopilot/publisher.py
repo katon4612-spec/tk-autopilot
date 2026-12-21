@@ -54,7 +54,10 @@ def shot(page, tag):
 def open_upload(ctx):
     from playwright.sync_api import TimeoutError as PWTimeout
     page = ctx.new_page()
-    page.goto(UPLOAD_URL, wait_until="domcontentloaded", timeout=90000)
+    resp = page.goto(UPLOAD_URL, wait_until="domcontentloaded", timeout=90000)
+    if resp is not None and resp.status in (403, 429):
+        raise NoRetry(f"TikTok 拒绝了这条线路的 IP（{resp.status}）：这个 IP 被风控或请求太频繁。"
+                      "到「IP 库」检测一下，换一条线路，或者过几小时再发")
     try:
         page.wait_for_selector('input[type="file"]', state="attached", timeout=45000)
         return page, True
