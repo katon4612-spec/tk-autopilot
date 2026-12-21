@@ -83,16 +83,28 @@ if (Test-Path (Join-Path $Dir ".git")) {
     Ok "代码已下载"
 } else {
     $zip = Join-Path $Tmp "src.zip"; $ex = Join-Path $Tmp "src"
-    Get-File "$Repo/archive/refs/heads/main.zip" $zip
+    $got = $false   # codeload 是 GitHub 的下载服务器，github.com 慢或连不上时它常常还能用
+    foreach ($u in @("https://codeload.github.com/katon4612-spec/tk-autopilot/zip/refs/heads/main", "$Repo/archive/refs/heads/main.zip")) {
+        try { Get-File $u $zip; $got = $true; break } catch { Warn "这个地址下载失败，换下一个：$($_.Exception.InnerException.Message)" }
+    }
+    if (-not $got) { throw "代码下载失败：连不上 GitHub，检查网络后重新运行这条命令" }
     if (Test-Path $ex) { Remove-Item $ex -Recurse -Force }
     Expand-Archive $zip $ex -Force -ErrorAction Stop
     $src = Get-ChildItem $ex -Directory | Select-Object -First 1
     New-Item -ItemType Directory -Force $Dir | Out-Null
     Copy-Item (Join-Path $src.FullName "*") $Dir -Recurse -Force -ErrorAction Stop      # data\ 不在压缩包里，不会被覆盖
     try {   # 记下版本号，面板「检查更新」用
-        $refs = (Invoke-WebRequest "$Repo.git/info/refs?service=git-upload-pack" -UseBasicParsing -Headers @{ "User-Agent" = "TK-Autopilot-setup" }).Content
-        if ($refs -is [byte[]]) { $refs = [Text.Encoding]::ASCII.GetString($refs) }
-        $sha = if ($refs -match "([0-9a-f]{40}) refs/heads/main") { $Matches[1] } else { "" }
+        $sha = ""
+        try {
+            $refs = (Invoke-WebRequest "$Repo.git/info/refs?service=git-upload-pack" -UseBasicParsing -TimeoutSec 20 -Headers @{ "User-Agent" = "TK-Autopilot-setup" }).Content
+            if ($refs -is [byte[]]) { $refs = [Text.Encoding]::ASCII.GetString($refs) }
+            if ($refs -match "([0-9a-f]{40}) refs/heads/main") { $sha = $Matches[1] }
+        } catch {}
+        if (-not $sha) {
+            $r = (Invoke-WebRequest "https://api.github.com/repos/katon4612-spec/tk-autopilot/commits/main" -UseBasicParsing -TimeoutSec 20 -Headers @{ "User-Agent" = "TK-Autopilot-setup"; "Accept" = "application/vnd.github.sha" }).Content
+            if ($r -is [byte[]]) { $r = [Text.Encoding]::ASCII.GetString($r) }
+            if ($r -match "^[0-9a-f]{40}$") { $sha = $r }
+        }
         if ($sha) { [IO.File]::WriteAllText((Join-Path $Dir ".version"), $sha) }
     } catch { Warn "没取到版本号（不影响使用）" }
     Ok "代码已下载（压缩包）"
