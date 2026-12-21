@@ -43,13 +43,27 @@ def local_version():
 
 
 def remote_head():
-    """GitHub 上 main 的提交号（走 git 协议的 refs 列表，不占 GitHub API 的次数限制）"""
-    r = requests.get(f"https://github.com/{REPO}.git/info/refs?service=git-upload-pack", headers=UA, timeout=15)
-    r.raise_for_status()
-    m = re.search(rb"([0-9a-f]{40}) refs/heads/main", r.content)
-    if not m:
-        raise RuntimeError("没读到 main 分支")
-    return m.group(1).decode()
+    """GitHub 上 main 的提交号。先走 git 协议的 refs 列表（不占 API 次数），不通再试 API，各试两次"""
+    err = None
+    for _ in range(2):
+        try:
+            r = requests.get(f"https://github.com/{REPO}.git/info/refs?service=git-upload-pack", headers=UA, timeout=25)
+            r.raise_for_status()
+            m = re.search(rb"([0-9a-f]{40}) refs/heads/main", r.content)
+            if m:
+                return m.group(1).decode()
+        except Exception as e:
+            err = e
+        try:
+            r = requests.get(f"https://api.github.com/repos/{REPO}/commits/main",
+                             headers={**UA, "Accept": "application/vnd.github.sha"}, timeout=25)
+            r.raise_for_status()
+            sha = r.text.strip()
+            if re.fullmatch(r"[0-9a-f]{40}", sha):
+                return sha
+        except Exception as e:
+            err = e
+    raise RuntimeError(f"网络超时或不稳定，稍后点「重新检查」（{str(err)[:60]}）")
 
 
 def recent_commits():
