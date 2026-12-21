@@ -88,11 +88,17 @@ if (Test-Path (Join-Path $Dir ".git")) {
         try { Get-File $u $zip; $got = $true; break } catch { Warn "这个地址下载失败，换下一个：$($_.Exception.InnerException.Message)" }
     }
     if (-not $got) { throw "代码下载失败：连不上 GitHub，检查网络后重新运行这条命令" }
-    if (Test-Path $ex) { Remove-Item $ex -Recurse -Force }
-    Expand-Archive $zip $ex -Force -ErrorAction Stop
-    $src = Get-ChildItem $ex -Directory | Select-Object -First 1
-    New-Item -ItemType Directory -Force $Dir | Out-Null
-    Copy-Item (Join-Path $src.FullName "*") $Dir -Recurse -Force -ErrorAction Stop      # data\ 不在压缩包里，不会被覆盖
+    try {         # 下载不完整、解压失败都要停下，不能当成功继续往下装
+        if (Test-Path $ex) { Remove-Item $ex -Recurse -Force }
+        Expand-Archive $zip $ex -Force -ErrorAction Stop
+        $src = Get-ChildItem $ex -Directory | Select-Object -First 1
+        if (-not $src) { throw "压缩包是空的" }
+        New-Item -ItemType Directory -Force $Dir | Out-Null
+        Copy-Item (Join-Path $src.FullName "*") $Dir -Recurse -Force -ErrorAction Stop      # data\ 不在压缩包里，不会被覆盖
+    } catch {
+        Write-Host "  × 代码没更新成功：$($_.Exception.Message)" -ForegroundColor Red
+        throw "代码下载或解压失败（多半是网络断了），原来的软件没动。过几分钟重新运行这条命令"
+    }
     try {   # 记下版本号，面板「检查更新」用
         $sha = ""
         try {
