@@ -8,7 +8,7 @@
 """
 import datetime, json, re, sys, time, traceback, uuid
 
-from . import core
+from . import core, shrink
 from .core import log, now, today, read_json, write_json, LOGS, SHOTS, load_cfg
 from .browsers import with_env, safe
 
@@ -568,8 +568,9 @@ def publish_one(cfg, ctx, item, live, slot=0):
         item["last_shot"] = shot(page, "not_logged_in")
         raise NoRetry("上传页没打开：这个环境里 TikTok 多半没登录")
     discard_draft(page)
-    page.set_input_files('input[type="file"]', str(video))
-    log(f"  已选择视频 {video.name}，上传中…")
+    up = shrink.for_upload(cfg, video)          # 开窗口前已经压好了，这里直接拿
+    page.set_input_files('input[type="file"]', str(up))
+    log(f"  已选择视频 {video.name}（{up.stat().st_size / 1048576:.0f}MB），上传中…")
     try:
         fill_caption(page, item["caption"])
         set_visibility(page)
@@ -639,6 +640,7 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                     it["last_error"] = ""
                     it.pop("fails", None)
                     if res == "posted":
+                        shrink.done(cfg, core.output_dir(cfg) / it["file"])
                         it["posted_at"] = now().isoformat(timespec="seconds")
                         log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
                     break
@@ -673,6 +675,9 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                 sync_account(ctx.new_page(), acc)
             except Exception as e:
                 log(f"{acc['name']}：同步作品数据失败：{e}")
+    for it in items:          # 先把大视频压小再开窗口，免得窗口开着干等
+        if (it.get("caption") or "").strip():
+            shrink.for_upload(cfg, core.output_dir(cfg) / it["file"])
     try:
         with_env(cfg, acc, go)
     except Exception as e:

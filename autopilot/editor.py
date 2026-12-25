@@ -12,7 +12,7 @@ import pathlib, random, subprocess
 
 import numpy as np
 
-from . import core, materials
+from . import core, materials, shrink
 from .core import log
 
 PLANS = core.DATA / "plans"
@@ -272,7 +272,7 @@ def render(plan, name, cfg=None, preset=None):
     if music:
         args += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     args += ["-t", f"{total}", "-r", str(FPS), "-c:v", "libx264", "-preset", "medium",
-             "-crf", str(edit_cfg(cfg, preset).get("crf", 18)), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+             "-crf", str(edit_cfg(cfg, preset).get("crf", 18)), *shrink.rate_args(cfg), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
     r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=core.NOWIN)
     if r.returncode != 0 or not out.exists():
         raise RuntimeError("ffmpeg 渲染失败：" + (r.stderr or "")[-600:])

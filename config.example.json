@@ -34,6 +34,10 @@
     "allow_reuse": false,
     "crf": 18
   },
+  "compress": {
+    "enabled": true,
+    "mbps": 8
+  },
   "variants": {
     "music_dir": "music/变体",
     "skip_intro": 0,

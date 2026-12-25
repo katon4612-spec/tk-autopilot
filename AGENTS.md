@@ -67,6 +67,7 @@ autopilot/
   browsers.py   账号环境：local（内置 Chromium）/ tkfarm / hubstudio
   proxies.py    IP 库（data/proxies.json）：批量导入、检测出口 IP；账号 proxy_id 指向库里一条，优先于手填的 proxy
   nodes.py      节点链接（vless/vmess/trojan/ss/hy2/tuic）→ 本机 sing-box 代理端口（内核自动下载到 tools/sing-box/）
+  shrink.py     压缩：渲染限码率；发布前把大视频压一份小的（data/cache/upload/），原文件不动
   publisher.py  TikTok Studio 上传、文案、可见范围、定时、作品数据同步、置顶评论
   pipeline.py   每日流水线
   scheduler.py  Windows 计划任务

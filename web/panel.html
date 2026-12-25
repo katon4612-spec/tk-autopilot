@@ -1067,6 +1067,9 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
       　外观分 ≥ <input class="f" id="sPink" type="number" step="0.01" min="0" max="1" value="${e.min_pink??0.1}" style="width:90px">
       <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sSame" ${e.same_author!==false?'checked':''}>同一条只用同一博主的素材（场景统一）</label>
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sReuse" ${e.allow_reuse?'checked':''}>允许重复用「已用」素材</label></div></div></div>
+    <div class="fi"><label>压缩</label><div><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sCmp" ${(s.compress||{}).enabled!==false?'checked':''}>压缩成片，上传更快</label>
+      　画质 <select class="f" id="sCmpM">${[[12,'高（每 15 秒约 23MB）'],[8,'标准（每 15 秒约 15MB）'],[5,'省流量（每 15 秒约 10MB）']].map(([v,t])=>`<option value="${v}" ${((s.compress||{}).mbps||8)==v?'selected':''}>${t}</option>`).join('')}</select>
+      <div class="help">还是 1080P。新出的成片直接限制大小；以前的大视频在发布前自动压一份小的来传，原文件不动。</div></div></div>
     <div class="fi"><label>流水线步骤</label><div><div class="row">${Object.keys(STEPN).map(k=>`<label class="chip" style="gap:6px;cursor:pointer"><input type="checkbox" data-step="${k}" ${steps.includes(k)?'checked':''}>${STEPN[k]}</label>`).join('')}</div>
       <div class="help" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sAutoQ" ${p.auto_queue!==false?'checked':''}>成片自动进队列（按账号轮流分配、自动配文案）</label>
         <label style="display:flex;gap:6px;align-items:center;color:var(--bad)"><input type="checkbox" id="sLive" ${p.auto_publish_live?'checked':''}>自动正式发布（不勾只演练）</label></div></div></div>
@@ -1099,7 +1102,7 @@ function renderSettings(){if(!OV)return;setTimeout(renderUpdate,0);const s=OV.se
       edit:{template:$('#sTpl').value,source:$('#sSrc').value,music:$('#sMusic').value,videos_per_run:+$('#sN').value,min_short_side:+$('#sRes').value,min_pink:+$('#sPink').value,same_author:$('#sSame').checked,allow_reuse:$('#sReuse').checked},
       variants:{per_account:+$('#sVPer').value||1,include_original:$('#sVOrig').checked,auto_fetch:$('#sVFetch').checked},
       music_fetch:{cc0_only:$('#sVCc0').checked,jamendo_client_id:$('#sJamendo').value.trim()},
-      proxy_front:{mode:$('#sPfMode').value,url:$('#sPfUrl').value.trim()},
+      proxy_front:{mode:$('#sPfMode').value,url:$('#sPfUrl').value.trim()},compress:{enabled:$('#sCmp').checked,mbps:+$('#sCmpM').value},
       pipeline:{steps:Object.keys(STEPN).filter(k=>$(`[data-step="${k}"]`).checked),auto_queue:$('#sAutoQ').checked,auto_publish_live:$('#sLive').checked}});loadOverview()}}
 
 // ---------------- 题材 ----------------

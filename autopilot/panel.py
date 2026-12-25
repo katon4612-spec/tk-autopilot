@@ -104,7 +104,8 @@ def settings_view(cfg):
             "pipeline": cfg.get("pipeline") or {}, "tkfarm_dir": cfg.get("tkfarm_dir", ""), "data_dir": str(core.DATA),
             "rules": preset.get("rules") or [], "topic": core.active_topic(), "default_topic": cfg["default_preset"],
             "raw_preset": core.read_json(core.CFG_FILE, {}).get("preset") or cfg["default_preset"], "variants": cfg.get("variants") or {},
-            "music_fetch": cfg.get("music_fetch") or {}, "proxy_front": rc.get("proxy_front") or {}}
+            "music_fetch": cfg.get("music_fetch") or {}, "proxy_front": rc.get("proxy_front") or {},
+            "compress": cfg.get("compress") or {}}
 
 
 def last_report():
@@ -361,7 +362,7 @@ def api(path, body):
                 "report": last_report(), "settings": settings_view(c), "schedule": scheduler.state()}
     if path == "/api/settings/save":
         c = core.load_cfg(raw=True)
-        for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch", "proxy_front"):
+        for k in ("collect", "edit", "pipeline", "paths", "variants", "music_fetch", "proxy_front", "compress"):
             if isinstance(body.get(k), dict):
                 c[k] = {**(c.get(k) or {}), **body[k]}
         if body.get("preset"):

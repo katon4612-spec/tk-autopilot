@@ -7,7 +7,7 @@
 """
 import pathlib, subprocess
 
-from . import core, editor
+from . import core, editor, shrink
 from .core import log
 
 
@@ -196,7 +196,7 @@ def make_beat(video, n=None, folder=None, intro=None, seconds=15.0, pace="mid", 
         fc.append(f"[{a}:a]asetpts=PTS-STARTPTS,loudnorm=I={loudness}:TP=-1.5:LRA=11,"
                   f"afade=t=out:st={max(T - fade, 0):.3f}:d={fade},aresample=48000[a]")
         args += ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
-                 "-crf", crf, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", f"{T:.3f}",
+                 "-crf", crf, *shrink.rate_args(cfg), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", f"{T:.3f}",
                  "-movflags", "+faststart", str(out)]
         r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=core.NOWIN)
         if r.returncode != 0 or not out.exists():
