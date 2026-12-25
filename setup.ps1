@@ -84,7 +84,9 @@ if (Test-Path (Join-Path $Dir ".git")) {
 } else {
     $zip = Join-Path $Tmp "src.zip"; $ex = Join-Path $Tmp "src"
     $got = $false   # codeload 是 GitHub 的下载服务器，github.com 慢或连不上时它常常还能用
-    foreach ($u in @("https://codeload.github.com/katon4612-spec/tk-autopilot/zip/refs/heads/main", "$Repo/archive/refs/heads/main.zip")) {
+    $zips = @("https://codeload.github.com/katon4612-spec/tk-autopilot/zip/refs/heads/main", "$Repo/archive/refs/heads/main.zip")
+    foreach ($u in ($zips + $zips + $zips)) {      # 网络不稳：两个地址轮流试，各三次
+        if ($got -eq $false -and (Test-Path $zip)) { Remove-Item $zip -Force; Start-Sleep 3 }
         try { Get-File $u $zip; $got = $true; break } catch { Warn "这个地址下载失败，换下一个：$($_.Exception.InnerException.Message)" }
     }
     if (-not $got) { throw "代码下载失败：连不上 GitHub，检查网络后重新运行这条命令" }

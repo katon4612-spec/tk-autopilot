@@ -10,7 +10,9 @@ import requests
 from . import core
 
 REPO = "katon4612-spec/tk-autopilot"
-SETUP_URL = f"https://raw.githubusercontent.com/{REPO}/main/setup.ps1"
+SETUP_URLS = [f"https://raw.githubusercontent.com/{REPO}/main/setup.ps1",
+              f"https://github.com/{REPO}/raw/main/setup.ps1",
+              f"https://cdn.jsdelivr.net/gh/{REPO}@main/setup.ps1"]
 UA = {"User-Agent": "TK-Autopilot-updater"}
 VERSION_FILE = core.ROOT / ".version"
 _cache = {"t": 0, "data": None}
@@ -115,19 +117,37 @@ def check(force=False):
     return out
 
 
+def update_script(root, urls=None, wait=2):
+    """更新窗口里跑的 PowerShell：依次试几个地址取安装脚本，全不通就用本机自带的那份；失败了把面板重新打开"""
+    q = lambda x: str(x).replace("'", "''")
+    urls = SETUP_URLS if urls is None else urls
+    lst = ",".join(f"'{q(u)}'" for u in urls)
+    return (
+        "$Host.UI.RawUI.WindowTitle='TK Autopilot 更新'; "
+        f"Start-Sleep {wait}; $env:TK_DIR='{q(root)}'; $code=$null; "
+        "[Net.ServicePointManager]::SecurityProtocol='Tls12'; "
+        f"foreach ($u in @({lst})) {{ if ($code) {{ break }}; "
+        "Write-Host ('取安装脚本：' + $u); "
+        "try { $wc=New-Object Net.WebClient; $wc.Encoding=[Text.Encoding]::UTF8; $t=$wc.DownloadString($u); "
+        "if ($t -like '*TK Autopilot*') { $code=$t } } "
+        "catch { Write-Host '  连不上，换下一个地址' -ForegroundColor Yellow } }; "
+        "$loc=Join-Path $env:TK_DIR 'setup.ps1'; "
+        "try { if (-not $code) { Write-Host '用本机自带的安装脚本继续' -ForegroundColor Yellow; $code=[IO.File]::ReadAllText($loc) }; "
+        "iex $code.TrimStart([char]0xFEFF); "
+        "Write-Host '更新完成，这个窗口 10 秒后自动关闭' -ForegroundColor Green; Start-Sleep 10 } "
+        "catch { Write-Host ('更新失败：' + $_) -ForegroundColor Red; "
+        "Write-Host '多半是连 GitHub 的网络断了。面板会重新打开，过几分钟再点一次更新' -ForegroundColor Yellow; "
+        "$pw=Join-Path $env:TK_DIR '.venv\\Scripts\\pythonw.exe'; "
+        "if (Test-Path $pw) { Start-Process $pw -ArgumentList '-m','autopilot','panel' -WorkingDirectory $env:TK_DIR }; "
+        "Read-Host '按回车关闭' }"
+    )
+
+
 def start_update():
     """开一个可见的 PowerShell 窗口运行安装脚本，然后让面板退出（装完脚本会重新打开面板）"""
     if core.running_info():
         raise RuntimeError("有任务正在运行（剪辑/发布/搜集），等它结束再更新")
-    root = str(core.ROOT).replace("'", "''")
-    ps = (
-        "$Host.UI.RawUI.WindowTitle='TK Autopilot 更新'; Start-Sleep 2; "
-        f"$env:TK_DIR='{root}'; "
-        "try { [Net.ServicePointManager]::SecurityProtocol='Tls12'; "
-        f"irm '{SETUP_URL}?t={int(time.time())}' | iex; "
-        "Write-Host '更新完成，这个窗口 10 秒后自动关闭' -ForegroundColor Green; Start-Sleep 10 } "
-        "catch { Write-Host ('更新失败：' + $_) -ForegroundColor Red; Read-Host '按回车关闭' }"
-    )
+    ps = update_script(core.ROOT)
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], cwd=str(core.ROOT),
                      creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     threading.Thread(target=lambda: (time.sleep(1.0), os._exit(0)), daemon=True).start()
