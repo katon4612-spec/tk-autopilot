@@ -304,6 +304,7 @@ pre.report{margin:0;padding:18px 20px;white-space:pre-wrap;font:12.5px/1.7 "Casc
         <button class="btn pri" data-goto="lib">＋ 添加视频</button>
         <button class="btn" id="qDry" disabled>演练选中</button>
         <button class="btn" id="qLive" disabled>发布选中</button>
+        <button class="btn" id="qRetry" disabled title="把失败的一次重发，每个账号不超过每日上限">重发失败的</button>
         <button class="btn danger" id="qDel" disabled>移出选中</button>
         <span class="sp"></span>
         <select class="f" id="qAcc"><option value="">全部账号</option></select>
@@ -557,6 +558,7 @@ function renderQueue(){
     :`<tr><td colspan="8"><div class="empty">队列里没有视频<br><button class="btn pri" data-goto="lib">去成片库添加</button></div></td></tr>`;
   const todo=S.queue.filter(i=>i.status!=='posted').length;
   $('#qFoot').textContent=`共 ${S.queue.length} 条 · 未发布 ${todo} 条 · 已发布 ${S.queue.length-todo} 条`+(qSel.size?` · 已选 ${qSel.size} 条`:'');
+  const nf=qFailed().length;$('#qRetry').textContent='重发失败的'+(nf?`（${nf}）`:'');$('#qRetry').disabled=!nf||busy();
   $('#qAll').checked=list.length&&list.every(i=>qSel.has(i.id));
   $('#qDry').disabled=$('#qLive').disabled=!qSel.size||busy();$('#qDel').disabled=!qSel.size;$('#runAllDry').disabled=$('#runAllLive').disabled=busy();
 }
@@ -578,6 +580,28 @@ async function runItems(items,live){
   await post('/api/run',{item:items.map(i=>i.id).join(','),live});qSel.clear();refresh();go('log')}
 $('#qDry').onclick=()=>runItems(S.queue.filter(i=>qSel.has(i.id)),false);
 $('#qLive').onclick=()=>runItems(S.queue.filter(i=>qSel.has(i.id)&&i.status!=='posted'),true);
+// 失败的：发布失败，或窗口没打开没发成的
+function qFailed(){const acc=$('#qAcc').value;return S.queue.filter(i=>(!acc||i.account===acc)&&(i.status==='failed'||(i.status!=='posted'&&(i.maybe_posted||(i.last_error||'').startsWith('环境打开失败')))))}
+function retryPlan(){
+  const go=[],skip={},left={},no=(i,why)=>(skip[why]=skip[why]||[]).push(i);
+  for(const i of qFailed()){
+    const a=S.accounts.find(a=>a.name===i.account);
+    if(!a){no(i,'账号已删除');continue}
+    if(i.maybe_posted||(i.last_error||'').startsWith('点了发布')){no(i,'可能已经发出去了，先到 TikTok 看一眼');continue}
+    if(!(i.caption||'').trim()){no(i,'还没写文案');continue}
+    if(!(a.name in left))left[a.name]=(a.daily_limit||1)-postedToday(a.name);
+    if(left[a.name]<=0){no(i,'超过今天的每日上限');continue}
+    left[a.name]--;go.push(i)}
+  return {go,skip}}
+$('#qRetry').onclick=async()=>{
+  const {go:items,skip}=retryPlan(),accs=l=>[...new Set(l.map(i=>i.account))].join('、');
+  const sk=Object.entries(skip).map(([w,l])=>`· ${l.length} 条${w}（账号 ${accs(l)}）`).join('\n');
+  if(!items.length)return alert('没有可以重发的：\n\n'+sk);
+  const login=items.filter(i=>/没登录/.test(i.last_error||''));
+  if(!confirm(`正式重发 ${items.length} 条到 TikTok？一个账号一个账号依次发。\n\n账号：${accs(items)}`
+    +(login.length?`\n\n⚠ 账号 ${accs(login)} 上次可能没登录，没登录的话还会失败，先到「账号管理」登录好。`:'')
+    +(sk?`\n\n这些不重发：\n${sk}`:'')))return;
+  await post('/api/run',{item:items.map(i=>i.id).join(','),live:true});qSel.clear();refresh();go('log')};
 $('#qDel').onclick=async()=>{if(!confirm(`从队列移出选中的 ${qSel.size} 条？（视频文件不会删除）`))return;for(const id of qSel)await post('/api/queue/delete',{id},1);qSel.clear();toast('已移出');refresh()};
 $('#runAllDry').onclick=async()=>{await post('/api/run',{live:false});refresh();go('log')};
 $('#runAllLive').onclick=async()=>{const lines=S.accounts.filter(a=>a.enabled).map(a=>`· ${a.name}：每天 ${a.daily_limit} 条，今天已发 ${postedToday(a.name)} 条`).join('\n');

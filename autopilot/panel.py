@@ -439,6 +439,7 @@ def api(path, body):
                 if body.get("status") == "posted" and not it.get("posted_at"):
                     it["posted_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
                 if body.get("status") == "pending":
+                    it.pop("maybe_posted", None)
                     it["posted_at"] = ""
                 core.write_json(publisher.QUEUE_FILE, q)
                 return {"msg": "已保存"}

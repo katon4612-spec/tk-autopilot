@@ -104,6 +104,8 @@ def _dismiss_in(box):
 
 def friendly_error(e):
     """队列里只留一句看得懂的原因（完整的 Playwright 调用记录在日志里）"""
+    if isinstance(e, NoRetry):
+        return str(e)[:300]
     msg = str(e).split("Call log:")[0].strip()
     full = str(e)
     if "intercepts pointer events" in full:
@@ -557,6 +559,10 @@ class NoRetry(RuntimeError):
     """重试也没用（或者重试可能发重复）的失败：没文案、没登录、已经点过发布按钮…"""
 
 
+class NotLoggedIn(NoRetry):
+    """没登录：这个账号后面的也不用试了"""
+
+
 def publish_one(cfg, ctx, item, live, slot=0):
     video = core.output_dir(cfg) / item["file"]
     if not video.exists():
@@ -566,7 +572,10 @@ def publish_one(cfg, ctx, item, live, slot=0):
     page, ok = open_upload(ctx)
     if not ok:
         item["last_shot"] = shot(page, "not_logged_in")
-        raise NoRetry("上传页没打开：这个环境里 TikTok 多半没登录")
+        if "/login" in page.url:
+            raise NotLoggedIn("这个窗口里 TikTok 没登录：到「账号管理」打开窗口登录好，再重发")
+        page.close()
+        raise RuntimeError("上传页一直没加载出来：可能网络慢，也可能没登录（点「截图」看一眼）")
     discard_draft(page)
     up = shrink.for_upload(cfg, video)          # 开窗口前已经压好了，这里直接拿
     page.set_input_files('input[type="file"]', str(up))
@@ -595,6 +604,17 @@ def publish_one(cfg, ctx, item, live, slot=0):
         log("  演练完成：视频已传完、文案已填好" + ("、定时已选好" if item.get("scheduled_for") else "")
             + "，停在发布按钮前（没有发布）")
         return "dry-ok"
+    item["maybe_posted"] = True          # 点下去之后出任何错都不自动重发，免得发重复
+    save_item(item)
+    try:
+        return _click_post(page, btn, item)
+    except NoRetry:
+        raise
+    except Exception as e:
+        raise NoRetry(f"点了发布之后出错（{str(e).splitlines()[0][:80]}），请到 TikTok 上确认这条有没有发出去（为免发重复，不自动重发）")
+
+
+def _click_post(page, btn, item):
     btn.click()
     for _ in range(4):           # 可能弹出「继续发布 / 立即发布」确认框
         page.wait_for_timeout(2500)
@@ -631,6 +651,8 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                 alert(acc["name"], f"同步失败：{str(e).splitlines()[0][:150]}", toast=auto)
         tries = 1 + max(int(cfg.get("publish_retries", 2)), 0)      # 失败了在同一个窗口里换新页面再试
         for slot, it in enumerate(items):
+            if live:                 # 演练不清这个标记
+                it["maybe_posted"] = False
             for attempt in range(1, tries + 1):
                 log(f"{acc['name']}：{'发布' if live else '演练'} {it['file']}" + (f"（第 {attempt} 次）" if attempt > 1 else ""))
                 it["last_run"] = now().isoformat(timespec="seconds")
@@ -640,6 +662,7 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                     it["last_error"] = ""
                     it.pop("fails", None)
                     if res == "posted":
+                        it["maybe_posted"] = False
                         shrink.done(cfg, core.output_dir(cfg) / it["file"])
                         it["posted_at"] = now().isoformat(timespec="seconds")
                         log(f"{acc['name']}：{'已定时（' + it['scheduled_for'] + '）' if it.get('scheduled_for') else '已发布'} {it['file']}")
@@ -664,9 +687,9 @@ def process(cfg, acc, items, live, sync_first=False, auto=False):
                     log(f"{acc['name']}：失败 {it['file']}：{e}")
                     if live:
                         alert(acc["name"], f"发布失败：{it['file']}：{str(e).splitlines()[0][:150]}", toast=auto, item=it.get("id"))
-                    if closed:
+                    if closed or isinstance(e, NotLoggedIn):
                         save_item(it)
-                        return          # 浏览器被关了，这个账号后面的也发不了
+                        return          # 浏览器被关了或没登录，这个账号后面的也发不了
                     break
             save_item(it)
             time.sleep(15)
@@ -756,7 +779,7 @@ def cmd_run(live=False, account=None, item=None):
             room = (acc.get("daily_limit", 1) - posted_today(q, acc["name"])) if live else 1
             # 失败过的（不是「没文案/没登录/点过发布」这类）每天自动再试，最多 retry_days 天
             again = int(cfg.get("publish_retry_days", 3))
-            items = [it for it in q if it.get("account") == acc["name"] and (
+            items = [it for it in q if it.get("account") == acc["name"] and not it.get("maybe_posted") and (
                 it["status"] in ("pending", "dry-ok") or
                 (live and it["status"] == "failed" and not it.get("no_retry") and int(it.get("fails") or 0) < again))][:max(room, 0)]
             if not items:
